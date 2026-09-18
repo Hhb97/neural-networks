@@ -1,0 +1,380 @@
+<title>双色球摇号机</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
+
+<style>
+  :root{
+    --bg:#12141c;
+    --surface:#1a1d29;
+    --surface-2:#20232f;
+    --line:#2c2f3d;
+    --text:#eceef3;
+    --muted:#8990a6;
+    --red:#e0473f;
+    --red-dim:#3a2224;
+    --blue:#2f6fed;
+    --blue-dim:#1e2b46;
+    --gold:#d8a840;
+    --shadow: 0 18px 40px -14px rgba(0,0,0,.55);
+  }
+
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="light"]){
+      --bg:#f4f2ec;
+      --surface:#ffffff;
+      --surface-2:#f0eee6;
+      --line:#e2ded2;
+      --text:#211f1a;
+      --muted:#7a7669;
+      --red:#d13b34;
+      --red-dim:#fbe2df;
+      --blue:#2159c7;
+      --blue-dim:#e2eaff;
+      --gold:#a8791f;
+      --shadow: 0 16px 34px -16px rgba(60,50,20,.25);
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f2ec;
+    --surface:#ffffff;
+    --surface-2:#f0eee6;
+    --line:#e2ded2;
+    --text:#211f1a;
+    --muted:#7a7669;
+    --red:#d13b34;
+    --red-dim:#fbe2df;
+    --blue:#2159c7;
+    --blue-dim:#e2eaff;
+    --gold:#a8791f;
+    --shadow: 0 16px 34px -16px rgba(60,50,20,.25);
+  }
+  :root[data-theme="dark"]{
+    --bg:#12141c;
+    --surface:#1a1d29;
+    --surface-2:#20232f;
+    --line:#2c2f3d;
+    --text:#eceef3;
+    --muted:#8990a6;
+    --red:#e0473f;
+    --red-dim:#3a2224;
+    --blue:#2f6fed;
+    --blue-dim:#1e2b46;
+    --gold:#d8a840;
+    --shadow: 0 18px 40px -14px rgba(0,0,0,.55);
+  }
+
+  *{ box-sizing:border-box; }
+  body{
+    background:
+      radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--red) 10%, transparent), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:'Noto Sans SC', system-ui, -apple-system, sans-serif;
+    min-height:100%;
+    display:flex;
+    justify-content:center;
+    padding: max(2.5rem, env(safe-area-inset-top,0px)) 1rem 3rem;
+  }
+  html, body { height:100%; }
+
+  .app{
+    width:100%;
+    max-width:640px;
+    display:flex;
+    flex-direction:column;
+    gap:1.5rem;
+  }
+
+  header{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:.35rem;
+    text-align:center;
+  }
+  .eyebrow{
+    font-size:.72rem;
+    letter-spacing:.18em;
+    color:var(--muted);
+    text-transform:uppercase;
+    font-weight:500;
+  }
+  h1{
+    font-family:'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+    font-weight:400;
+    font-size:2.6rem;
+    margin:0;
+    letter-spacing:.04em;
+    text-wrap:balance;
+    background:linear-gradient(135deg, var(--red), var(--gold) 55%, var(--blue));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .sub{
+    color:var(--muted);
+    font-size:.92rem;
+  }
+
+  .stage{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:28px;
+    box-shadow:var(--shadow);
+    padding:2.2rem 1.5rem 1.8rem;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:1.6rem;
+  }
+
+  .balls{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:.7rem;
+    min-height:64px;
+  }
+
+  .ball{
+    width:56px;
+    height:56px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'JetBrains Mono', monospace;
+    font-weight:700;
+    font-size:1.35rem;
+    font-variant-numeric:tabular-nums;
+    color:#fff;
+    position:relative;
+    transform:scale(.4) rotate(-30deg);
+    opacity:0;
+    animation:pop .5s cubic-bezier(.34,1.56,.64,1) forwards;
+    box-shadow:
+      inset 0 3px 6px rgba(255,255,255,.35),
+      inset 0 -6px 10px rgba(0,0,0,.25),
+      0 6px 14px -4px rgba(0,0,0,.4);
+  }
+  .ball.red{ background:linear-gradient(160deg, #f16a5f, var(--red) 55%, #a92720); }
+  .ball.blue{ background:linear-gradient(160deg, #5f93ff, var(--blue) 55%, #1a3f9c); }
+  .ball.placeholder{
+    background:var(--surface-2);
+    color:var(--muted);
+    box-shadow:none;
+    border:1.5px dashed var(--line);
+    font-weight:500;
+    animation:none;
+    opacity:1;
+    transform:none;
+  }
+  @keyframes pop{
+    60%{ transform:scale(1.08) rotate(4deg); opacity:1; }
+    100%{ transform:scale(1) rotate(0); opacity:1; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .ball{ animation:none; opacity:1; transform:none; }
+  }
+
+  .divider{
+    width:1px;
+    align-self:stretch;
+    background:var(--line);
+    margin:0 .1rem;
+  }
+
+  .legend{
+    display:flex;
+    gap:1.4rem;
+    font-size:.78rem;
+    color:var(--muted);
+  }
+  .legend span{ display:inline-flex; align-items:center; gap:.4rem; }
+  .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .dot.red{ background:var(--red); }
+  .dot.blue{ background:var(--blue); }
+
+  .draw-btn{
+    appearance:none;
+    border:none;
+    cursor:pointer;
+    font-family:inherit;
+    font-weight:700;
+    font-size:1.02rem;
+    letter-spacing:.02em;
+    color:#fff;
+    background:linear-gradient(135deg, var(--red), #c73830);
+    padding:.95rem 2.6rem;
+    border-radius:999px;
+    box-shadow:0 12px 24px -10px color-mix(in srgb, var(--red) 70%, transparent);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .draw-btn:hover{ transform:translateY(-2px); box-shadow:0 16px 28px -10px color-mix(in srgb, var(--red) 75%, transparent); }
+  .draw-btn:active{ transform:translateY(0); }
+  .draw-btn:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; }
+
+  section.history{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:1.1rem 1.3rem 1.3rem;
+  }
+  .history h2{
+    font-size:.82rem;
+    font-weight:700;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 .8rem;
+  }
+  .history-list{
+    display:flex;
+    flex-direction:column;
+    gap:.55rem;
+    max-height:230px;
+    overflow-y:auto;
+  }
+  .history-row{
+    display:flex;
+    align-items:center;
+    gap:.7rem;
+    font-family:'JetBrains Mono', monospace;
+    font-size:.86rem;
+    padding:.4rem .5rem;
+    border-radius:10px;
+  }
+  .history-row:nth-child(odd){ background:var(--surface-2); }
+  .history-row .idx{
+    color:var(--muted);
+    width:1.6rem;
+    flex-shrink:0;
+    font-variant-numeric:tabular-nums;
+  }
+  .mini-ball{
+    width:26px;
+    height:26px;
+    border-radius:50%;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    color:#fff;
+    font-size:.78rem;
+    font-weight:700;
+    flex-shrink:0;
+  }
+  .mini-ball.red{ background:var(--red); }
+  .mini-ball.blue{ background:var(--blue); margin-left:.35rem; }
+  .empty-hint{
+    color:var(--muted);
+    font-size:.85rem;
+    padding:.3rem .2rem;
+  }
+
+  .note{
+    text-align:center;
+    color:var(--muted);
+    font-size:.76rem;
+    line-height:1.6;
+  }
+
+  @media (max-width:480px){
+    .ball{ width:48px; height:48px; font-size:1.15rem; }
+    h1{ font-size:2.1rem; }
+    .stage{ padding:1.8rem 1rem 1.5rem; }
+  }
+</style>
+
+<div class="app">
+  <header>
+    <div class="eyebrow">RANDOM · 双色球 · 06 + 01</div>
+    <h1>双色球摇号机</h1>
+    <div class="sub">红球 1–33 选 6 个，蓝球 1–16 选 1 个，纯随机生成</div>
+  </header>
+
+  <div class="stage">
+    <div class="balls" id="balls" aria-live="polite">
+      <!-- filled by JS -->
+    </div>
+    <div class="legend">
+      <span><i class="dot red"></i>红球 01–33</span>
+      <span><i class="dot blue"></i>蓝球 01–16</span>
+    </div>
+    <button class="draw-btn" id="drawBtn">摇一注</button>
+  </div>
+
+  <section class="history">
+    <h2>本次记录</h2>
+    <div class="history-list" id="historyList">
+      <div class="empty-hint">还没有摇过号，点上面的按钮试试。</div>
+    </div>
+  </section>
+
+  <p class="note">仅供娱乐与随机数演示，号码由浏览器本地生成，与官方开奖无关，不构成购彩建议。</p>
+</div>
+
+<script>
+(function(){
+  const ballsEl = document.getElementById('balls');
+  const btn = document.getElementById('drawBtn');
+  const historyList = document.getElementById('historyList');
+  const history = [];
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  function drawNumbers(){
+    const reds = new Set();
+    while(reds.size < 6){
+      reds.add(1 + Math.floor(Math.random()*33));
+    }
+    const redArr = Array.from(reds).sort((a,b)=>a-b);
+    const blue = 1 + Math.floor(Math.random()*16);
+    return { reds: redArr, blue };
+  }
+
+  function renderBalls(result){
+    ballsEl.innerHTML = '';
+    result.reds.forEach((n, i) => {
+      const el = document.createElement('div');
+      el.className = 'ball red';
+      el.style.animationDelay = (i*70) + 'ms';
+      el.textContent = pad(n);
+      ballsEl.appendChild(el);
+    });
+    const sep = document.createElement('div');
+    sep.className = 'divider';
+    ballsEl.appendChild(sep);
+    const blueEl = document.createElement('div');
+    blueEl.className = 'ball blue';
+    blueEl.style.animationDelay = (6*70) + 'ms';
+    blueEl.textContent = pad(result.blue);
+    ballsEl.appendChild(blueEl);
+  }
+
+  function renderHistory(){
+    if(history.length === 0){
+      historyList.innerHTML = '<div class="empty-hint">还没有摇过号，点上面的按钮试试。</div>';
+      return;
+    }
+    historyList.innerHTML = history.slice().reverse().map((r, revIdx) => {
+      const idx = history.length - revIdx;
+      const redsHtml = r.reds.map(n => `<span class="mini-ball red">${pad(n)}</span>`).join('');
+      return `<div class="history-row"><span class="idx">#${idx}</span>${redsHtml}<span class="mini-ball blue">${pad(r.blue)}</span></div>`;
+    }).join('');
+  }
+
+  function draw(){
+    const result = drawNumbers();
+    renderBalls(result);
+    history.push(result);
+    if(history.length > 50) history.shift();
+    renderHistory();
+  }
+
+  btn.addEventListener('click', draw);
+
+  // 初始状态：先展示一组示例占位球，再自动摇一次
+  draw();
+})();
+</script>

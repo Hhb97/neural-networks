@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MLP 系统学习：数学、数据与训练全过程</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#1f2937;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;line-height:1.7}
+header{background:#fff;border-bottom:1px solid #e5e7eb;padding:28px max(20px,calc((100% - 1180px)/2));position:sticky;top:0;z-index:10}
+h1{margin:0;font-size:28px}header p{margin:5px 0 0;color:#667085}.wrap{max-width:1180px;margin:24px auto;padding:0 20px}
+nav{display:flex;gap:7px;overflow:auto;padding:4px 0 12px}.nav{white-space:nowrap;background:#fff;border:1px solid #dfe3e8;border-radius:9px;padding:7px 11px;cursor:pointer;font-size:13px}.nav:hover{border-color:#222}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:15px;padding:24px;margin:16px 0;box-shadow:0 3px 12px rgba(0,0,0,.035)}
+.kicker{font-size:12px;color:#667085;font-weight:800;letter-spacing:.08em}h2{margin:2px 0 10px;font-size:23px}h3{font-size:17px;margin:18px 0 7px}
+.formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f7f8fa;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;white-space:pre-wrap;margin:12px 0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.box{padding:10px 13px;background:#f7f8fa;border:1px solid #d9dde4;border-radius:9px}.arrow{font-size:20px;color:#777}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px}.mini{background:#fafafa;border:1px solid #e8eaee;border-radius:10px;padding:14px}
+label{font-size:13px;color:#475467;display:block;margin:7px 0 3px}input,select{width:100%;padding:9px;border:1px solid #cfd4dc;border-radius:8px;background:#fff;font-size:14px}button{padding:9px 14px;border:0;border-radius:8px;background:#20242b;color:white;cursor:pointer;margin:6px 5px 0 0}.secondary{background:#eef0f3;color:#20242b}.out{background:#101828;color:#e6edf3;border-radius:9px;padding:14px;margin-top:10px;font-family:ui-monospace,monospace;white-space:pre-wrap}
+.note{background:#f8fafc;border-left:4px solid #98a2b3;padding:11px 14px;margin:12px 0}.key{font-weight:700}.tag{font-size:12px;padding:2px 7px;background:#eef0f3;border-radius:99px}
+table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #e3e6eb;padding:8px;vertical-align:top}th{background:#f7f8fa;text-align:left}
+.quiz{border:1px solid #e1e4e8;border-radius:10px;padding:14px;margin:10px 0}.ans{display:none;margin-top:8px;padding:9px;background:#f8fafc}.show{display:block}
+svg{max-width:100%;height:auto}.small{font-size:13px;color:#667085}
+</style>
+</head>
+<body>
+<header>
+<h1>MLP 系统学习：从数据到反向传播</h1>
+<p>重点不是“背公式”，而是理解：数据是什么 → 为什么要处理 → MLP 如何计算 → 为什么会错 → 梯度如何找到错误方向 → 参数如何学习。</p>
+</header>
+<div class="wrap">
+<nav id="nav"></nav>
+
+<section class="card">
+<div class="kicker">0 · 总地图</div><h2>MLP 到底在做什么？</h2>
+<div class="flow"><div class="box">原始数据</div><div class="arrow">→</div><div class="box">特征 X</div><div class="arrow">→</div><div class="box">MLP</div><div class="arrow">→</div><div class="box">预测 ŷ</div><div class="arrow">→</div><div class="box">Loss</div><div class="arrow">→</div><div class="box">梯度</div><div class="arrow">→</div><div class="box">更新参数</div></div>
+<p>重复很多轮以后，模型参数会逐渐调整，使它在训练数据上产生更小的误差，同时希望在没见过的数据上也表现良好。</p>
+<div class="note"><b>最核心的一句话：</b>神经网络“学习”的对象主要是参数 W 和 b；数据提供的是“例子”，Loss 告诉模型“错在哪里”，梯度告诉模型“参数往哪个方向改”。</div>
+</section>
+
+<section class="card" id="data">
+<div class="kicker">1 · 数据知识</div><h2>MLP 学习前，先把“数据”搞明白</h2>
+<div class="grid">
+<div class="mini"><b>Sample / 样本</b><p>一条完整的数据记录。例如一个人的一行特征。</p></div>
+<div class="mini"><b>Feature / 特征</b><p>描述样本的输入变量，例如年龄、身高、收入。</p></div>
+<div class="mini"><b>Label / 标签</b><p>希望模型预测的答案，例如“是否违约”。</p></div>
+<div class="mini"><b>Target / 目标值</b><p>通常指需要预测的 Y，回归和分类都可以有。</p></div>
+</div>
+<h3>例子：预测房价</h3>
+<table><tr><th>样本</th><th>面积</th><th>房间数</th><th>楼层</th><th>房龄</th><th>房价 Y</th></tr>
+<tr><td>#1</td><td>80</td><td>2</td><td>5</td><td>10</td><td>250</td></tr>
+<tr><td>#2</td><td>100</td><td>3</td><td>10</td><td>5</td><td>320</td></tr>
+<tr><td>#3</td><td>60</td><td>2</td><td>3</td><td>20</td><td>180</td></tr></table>
+<div class="formula">X = [面积, 房间数, 楼层, 房龄]
+Y = [房价]
+
+第1个样本：
+x = [80, 2, 5, 10]
+y = 250</div>
+<p>因此，<b>一个样本不是一个数字</b>。一个样本通常由多个 Feature 组成；这些 Feature 组合起来形成输入向量 X。</p>
+
+<h3>数据矩阵</h3>
+<div class="formula">X =
+[ 80   2   5  10 ]
+[100   3  10   5 ]
+[ 60   2   3  20 ]
+
+形状 Shape = 3 × 4
+3 = 样本数量
+4 = 特征数量</div>
+<div class="note"><b>Shape 是机器学习非常重要的概念。</b>如果有 1000 个样本、5 个特征，那么 X 的 shape 通常是 1000×5。MLP 第一层权重矩阵的形状必须和输入特征数量匹配。</div>
+</section>
+
+<section class="card">
+<div class="kicker">2 · 数据类型</div><h2>Feature 不只是数字</h2>
+<table><tr><th>类型</th><th>例子</th><th>常见处理</th></tr>
+<tr><td>连续数值</td><td>身高、温度、价格</td><td>标准化 / 归一化</td></tr>
+<tr><td>离散数值</td><td>房间数、等级</td><td>根据语义决定是否直接使用</td></tr>
+<tr><td>类别</td><td>城市、颜色、品牌</td><td>One-Hot / Embedding 等</td></tr>
+<tr><td>文本</td><td>评论、说明</td><td>需要编码成向量；大型文本任务通常不会直接用普通 MLP</td></tr>
+<tr><td>图像</td><td>像素矩阵</td><td>可展平后进入 MLP，但通常 CNN/Transformer 更适合复杂视觉任务</td></tr>
+</table>
+<h3>为什么标准化很重要？</h3>
+<div class="formula">原始数据：
+面积 = 100
+房龄 = 20
+
+两个特征尺度差异较大。
+
+常见标准化：
+x' = (x - μ) / σ</div>
+<p>标准化不会凭空增加信息，而是让不同尺度的特征更适合数值优化。实际项目中，<b>训练集计算出的 μ、σ</b> 应用于验证集和测试集，不能分别计算，否则可能造成数据泄漏。</p>
+</section>
+
+<section class="card">
+<div class="kicker">3 · 数据集划分</div><h2>训练集、验证集、测试集</h2>
+<div class="flow"><div class="box">全部数据</div><div class="arrow">→</div><div class="box">Train</div><div class="arrow">+</div><div class="box">Validation</div><div class="arrow">+</div><div class="box">Test</div></div>
+<div class="grid">
+<div class="mini"><b>Train</b><p>模型真正用来更新 W、b 的数据。</p></div>
+<div class="mini"><b>Validation</b><p>用于选择学习率、层数、隐藏单元数等超参数，并监控泛化表现。</p></div>
+<div class="mini"><b>Test</b><p>最后用于估计模型对未见数据的表现。测试集不应该反复拿来调模型。</p></div>
+</div>
+<div class="note"><b>数据泄漏：</b>如果测试数据的信息提前参与训练、特征处理或调参，最终测试指标可能看起来很好，但不能真实代表泛化能力。</div>
+</section>
+
+<section class="card" id="lr">
+<div class="kicker">4 · 线性回归</div><h2>MLP 的起点：一个线性模型</h2>
+<div class="formula">ŷ = w₁x₁ + w₂x₂ + b</div>
+<p>它做三件事：<b>乘权重 → 相加 → 加偏置</b>。其中 W 决定不同特征的重要程度，b 可以理解为整体平移。</p>
+<div class="grid">
+<div><label>x₁</label><input id="x1" value="2" type="number"></div><div><label>x₂</label><input id="x2" value="3" type="number"></div>
+<div><label>w₁</label><input id="w1" value="1.5" type="number" step=".1"></div><div><label>w₂</label><input id="w2" value="2" type="number" step=".1"></div><div><label>b</label><input id="b" value="1" type="number" step=".1"></div>
+</div><button onclick="lr()">计算</button><div class="out" id="lrout"></div>
+<div class="formula">向量形式：
+
+ŷ = W·X + b
+
+如果 X 有 n 个特征，那么 W 就需要有 n 个对应权重。</div>
+</section>
+
+<section class="card">
+<div class="kicker">5 · 神经元</div><h2>从线性回归到神经元</h2>
+<div class="formula">z = w₁x₁ + w₂x₂ + ... + wₙxₙ + b
+a = f(z)</div>
+<p><b>z</b> 是加权求和结果；<b>f</b> 是激活函数；<b>a</b> 是神经元输出。</p>
+<div class="note">如果没有激活函数，连续多层线性变换最终仍然可以合并成一次线性变换。所以“多层”真正产生额外表达能力的关键之一，就是非线性激活函数。</div>
+</section>
+
+<section class="card">
+<div class="kicker">6 · 多个神经元与隐藏层</div><h2>5 个输入 → 2 个隐藏神经元</h2>
+<div class="formula">x = [x₁,x₂,x₃,x₄,x₅]
+
+h₁ = f(w₁₁x₁+w₁₂x₂+w₁₃x₃+w₁₄x₄+w₁₅x₅+b₁)
+
+h₂ = f(w₂₁x₁+w₂₂x₂+w₂₃x₃+w₂₄x₄+w₂₅x₅+b₂)</div>
+<p>因此：</p>
+<div class="formula">W₁ shape = 2 × 5
+b₁ shape = 2
+H shape = 2</div>
+<p>再接一个输出神经元：</p>
+<div class="formula">ŷ = w₃₁h₁ + w₃₂h₂ + b₃
+
+W₂ shape = 1 × 2</div>
+<div class="note"><b>权重命名：</b>w₂₃ 之类的下标只是表示“从哪里连接到哪里”的一种记号，不是固定规则。真正工程代码里通常直接用矩阵 W₁、W₂ 表示。</div>
+</section>
+
+<section class="card" id="forward">
+<div class="kicker">7 · 前向传播</div><h2>把整个 MLP 算一遍</h2>
+<div class="formula">X
+ ↓
+Z₁ = W₁X + b₁
+ ↓
+H = f(Z₁)
+ ↓
+Z₂ = W₂H + b₂
+ ↓
+ŷ = g(Z₂)</div>
+<p>下面使用固定数据，让你看到每一步的数值。</p>
+<button onclick="forward()">计算一次</button><div class="out" id="fout"></div>
+</section>
+
+<section class="card">
+<div class="kicker">8 · 激活函数</div><h2>Sigmoid、ReLU、Tanh</h2>
+<div class="grid">
+<div class="mini"><b>Sigmoid</b><div class="formula">σ(z)=1/(1+e⁻ᶻ)</div><p>输出 0～1，常用于二分类的输出概率。</p></div>
+<div class="mini"><b>ReLU</b><div class="formula">ReLU(z)=max(0,z)</div><p>简单、计算快，常用于隐藏层。</p></div>
+<div class="mini"><b>Tanh</b><div class="formula">tanh(z)</div><p>输出 -1～1。</p></div>
+</div>
+<div class="grid"><div><label>输入 z</label><input id="az" type="number" value="2"></div></div>
+<button onclick="activation()">计算</button><div class="out" id="aout"></div>
+</section>
+
+<section class="card" id="loss">
+<div class="kicker">9 · Loss</div><h2>模型怎么知道自己错了？</h2>
+<p>以回归的平方误差为例：</p>
+<div class="formula">L = ½(ŷ-y)²</div>
+<div class="grid"><div><label>真实 y</label><input id="ly" value="10" type="number"></div><div><label>预测 ŷ</label><input id="lh" value="7" type="number"></div></div>
+<button onclick="loss()">计算 Loss</button><div class="out" id="lout"></div>
+<table><tr><th>任务</th><th>常见 Loss / 输出方式</th></tr><tr><td>回归</td><td>MSE、MAE 等</td></tr><tr><td>二分类</td><td>Sigmoid + Binary Cross Entropy</td></tr><tr><td>多分类</td><td>Softmax + Cross Entropy</td></tr></table>
+</section>
+
+<section class="card">
+<div class="kicker">10 · 导数与偏导</div><h2>梯度到底是什么？</h2>
+<div class="formula">如果 L = ½(ŷ-y)²
+
+∂L/∂ŷ = ŷ-y
+
+如果 ŷ = wx：
+
+∂ŷ/∂w = x
+
+所以：
+
+∂L/∂w
+= ∂L/∂ŷ × ∂ŷ/∂w
+= (ŷ-y)x</div>
+<p><b>偏导数</b>回答的是：“只改变某一个参数时，Loss 会怎么变化？”</p>
+<p>把所有参数的偏导数组合起来，就是<b>梯度</b>。</p>
+<div class="formula">Gradient = [ ∂L/∂w₁, ∂L/∂w₂, ..., ∂L/∂b ]</div>
+</section>
+
+<section class="card">
+<div class="kicker">11 · 链式法则</div><h2>为什么 MLP 能算出前面层的梯度？</h2>
+<div class="formula">L → ŷ → Z₂ → H → Z₁ → W₁
+
+例如：
+∂L/∂W₁
+=
+∂L/∂H
+×
+∂H/∂Z₁
+×
+∂Z₁/∂W₁</div>
+<p>这就是反向传播背后的核心数学。每经过一层，就利用链式法则把梯度继续传回去。</p>
+<div class="note"><b>不要把“反向传播”理解成“重新反向跑数据”。</b>它主要是在计算每个参数对 Loss 的影响。</div>
+</section>
+
+<section class="card" id="back">
+<div class="kicker">12 · 反向传播</div><h2>前向计算结果，反向计算责任</h2>
+<div class="flow"><div class="box">X</div><div class="arrow">→</div><div class="box">W₁</div><div class="arrow">→</div><div class="box">H</div><div class="arrow">→</div><div class="box">W₂</div><div class="arrow">→</div><div class="box">ŷ</div><div class="arrow">→</div><div class="box">L</div></div>
+<div class="flow"><div class="box">L</div><div class="arrow">→</div><div class="box">∂L/∂W₂</div><div class="arrow">→</div><div class="box">∂L/∂H</div><div class="arrow">→</div><div class="box">∂L/∂W₁</div></div>
+<p>可以把梯度理解为“责任分配”：最终 Loss 的变化，需要沿着计算图分配回各个参数。</p>
+</section>
+
+<section class="card" id="gd">
+<div class="kicker">13 · 梯度下降</div><h2>有了梯度，下一步怎么改参数？</h2>
+<div class="formula">W_new = W_old - η × ∂L/∂W</div>
+<div class="grid"><div><label>W_old</label><input id="gw" value="3" type="number" step=".1"></div><div><label>梯度</label><input id="gg" value="4" type="number" step=".1"></div><div><label>学习率 η</label><input id="ge" value=".1" type="number" step=".01"></div></div>
+<button onclick="gd()">更新</button><div class="out" id="gout"></div>
+<p>学习率不是模型“学到的知识”，而是一个<b>超参数</b>。太大可能训练不稳定，太小则可能训练很慢。</p>
+</section>
+
+<section class="card">
+<div class="kicker">14 · Batch / Epoch / Iteration</div><h2>真实训练不会只用一个样本</h2>
+<div class="formula">数据集：1000 个样本
+Batch Size：100
+
+一次 Iteration：
+100 个样本 → 前向 → Loss → 反向 → 更新参数
+
+1000 / 100 = 10 Iterations
+
+完成 10 次后：
+1 Epoch</div>
+<table><tr><th>概念</th><th>记忆方法</th></tr><tr><td>Sample</td><td>一个样本</td></tr><tr><td>Batch</td><td>一次拿一小批样本</td></tr><tr><td>Iteration</td><td>处理一个 Batch 并更新一次参数</td></tr><tr><td>Epoch</td><td>完整训练集过一遍</td></tr></table>
+</section>
+
+<section class="card">
+<div class="kicker">15 · 参数 vs 超参数</div><h2>这两个概念一定要分清</h2>
+<table><tr><th>类型</th><th>例子</th><th>谁决定？</th></tr>
+<tr><td>模型参数</td><td>W₁、W₂、b₁、b₂</td><td>训练过程中由梯度更新</td></tr>
+<tr><td>超参数</td><td>Learning Rate、Batch Size、Epoch、隐藏层数量</td><td>训练前/训练过程中由人或搜索策略设置</td></tr></table>
+<div class="note">所以“MLP 学习知识”更准确地说，是训练算法根据数据和 Loss 不断更新<b>模型参数</b>，最终形成参数集合。</div>
+</section>
+
+<section class="card">
+<div class="kicker">16 · 训练全过程</div><h2>把所有知识串起来</h2>
+<div class="formula">① 准备数据
+   ↓
+② 清洗 / 编码 / 标准化
+   ↓
+③ 划分 Train / Validation / Test
+   ↓
+④ 初始化 W、b
+   ↓
+⑤ 取一个 Batch
+   ↓
+⑥ 前向传播
+   Z₁ = W₁X+b₁
+   H = f(Z₁)
+   ŷ = W₂H+b₂
+   ↓
+⑦ 计算 Loss
+   ↓
+⑧ 反向传播
+   计算 ∂L/∂W、∂L/∂b
+   ↓
+⑨ 梯度下降
+   W = W - η∇W
+   b = b - η∇b
+   ↓
+⑩ 下一个 Batch
+   ↓
+⑪ 一个 Epoch
+   ↓
+⑫ 重复多个 Epoch
+   ↓
+⑬ 用 Validation 观察泛化
+   ↓
+⑭ 最后用 Test 做最终评估</div>
+</section>
+
+<section class="card">
+<div class="kicker">17 · 过拟合与泛化</div><h2>“训练得很好”不代表真的学会了</h2>
+<div class="flow"><div class="box">训练集 Loss ↓</div><div class="arrow">但</div><div class="box">验证集 Loss ↑</div><div class="arrow">→</div><div class="box">可能过拟合</div></div>
+<p>过拟合可以粗略理解为：模型对训练数据中的细节甚至噪声适应得过头，而对新数据的表现变差。</p>
+<p>常见手段：更多数据、正则化、Dropout、Early Stopping、降低模型复杂度、合理的数据划分等。</p>
+</section>
+
+<section class="card">
+<div class="kicker">18 · 分类 vs 回归</div><h2>不同任务，数据的 Y 不一样</h2>
+<table><tr><th>任务</th><th>X</th><th>Y</th><th>输出</th></tr>
+<tr><td>房价预测</td><td>面积、楼层、房龄...</td><td>320 万</td><td>连续数值</td></tr>
+<tr><td>垃圾邮件分类</td><td>邮件特征...</td><td>0 / 1</td><td>类别/概率</td></tr>
+<tr><td>手写数字识别</td><td>图片像素</td><td>0～9</td><td>10 类概率</td></tr></table>
+<div class="note"><b>注意：</b>MLP 是一种模型结构，不是某一种任务专用算法。它可以用于回归、分类等多种监督学习任务。</div>
+</section>
+
+<section class="card">
+<div class="kicker">19 · 自测</div><h2>确认自己是否真的理解</h2>
+<div class="quiz"><b>Q1：1000 个样本、5 个特征，X 的 shape 是多少？</b><br><button class="secondary" onclick="answer(this)">查看答案</button><div class="ans">通常是 1000 × 5。</div></div>
+<div class="quiz"><b>Q2：5 个输入、2 个隐藏神经元，第一层 W 的 shape 是多少？</b><br><button class="secondary" onclick="answer(this)">查看答案</button><div class="ans">2 × 5（按本页面的 W·X 约定）。</div></div>
+<div class="quiz"><b>Q3：训练过程中真正被梯度下降更新的是 Learning Rate 还是 W？</b><br><button class="secondary" onclick="answer(this)">查看答案</button><div class="ans">W 和 b 是模型参数，会被梯度更新；Learning Rate 通常是超参数。</div></div>
+<div class="quiz"><b>Q4：反向传播主要是在干什么？</b><br><button class="secondary" onclick="answer(this)">查看答案</button><div class="ans">利用链式法则计算各层参数对 Loss 的梯度。</div></div>
+</section>
+
+<section class="card">
+<h2>下一阶段：真正手算一个 MLP</h2>
+<p>建议你按这个顺序继续：</p>
+<div class="formula">5个输入
+→ 2个隐藏神经元
+→ 1个输出
+
+给定具体 X、W、b、真实 Y
+
+完整手算：
+1. Z₁
+2. H
+3. ŷ
+4. Loss
+5. ∂L/∂W₂
+6. ∂L/∂H
+7. ∂L/∂W₁
+8. 更新所有 W、b
+9. 再前向一次
+10. 比较更新前后的 Loss</div>
+<p>这一步做完，你基本就把“MLP 是怎么学习的”真正串起来了。</p>
+</section>
+</div>
+<script>
+const names=["总地图","数据知识","数据类型","数据集划分","线性回归","神经元","隐藏层","前向传播","激活函数","Loss","偏导与梯度","链式法则","反向传播","梯度下降","Batch/Epoch","参数vs超参数","训练全过程","过拟合","分类vs回归","自测"];
+const nav=document.getElementById("nav");names.forEach((n,i)=>{let b=document.createElement("button");b.className="nav";b.textContent=(i+1)+" "+n;b.onclick=()=>document.querySelectorAll(".card")[i].scrollIntoView({behavior:"smooth"});nav.appendChild(b)});
+function v(id){return parseFloat(document.getElementById(id).value)}
+function lr(){let x1=v("x1"),x2=v("x2"),w1=v("w1"),w2=v("w2"),b=v("b"),y=w1*x1+w2*x2+b;document.getElementById("lrout").textContent=`ŷ = ${w1}×${x1} + ${w2}×${x2} + ${b}\n  = ${y}`; }
+function activation(){let z=v("az"),s=1/(1+Math.exp(-z)),r=Math.max(0,z),t=Math.tanh(z);document.getElementById("aout").textContent=`z = ${z}\nSigmoid = ${s.toFixed(6)}\nReLU    = ${r.toFixed(6)}\nTanh    = ${t.toFixed(6)}`;}
+function forward(){let x1=2,x2=3,z1=.5*x1+.2*x2+.1,z2=-.3*x1+.8*x2-.2,h1=Math.max(0,z1),h2=Math.max(0,z2),y=1.2*h1+.7*h2+.1;document.getElementById("fout").textContent=`输入：x₁=2，x₂=3\n\nz₁ = 0.5×2 + 0.2×3 + 0.1 = ${z1.toFixed(4)}\nh₁ = ReLU(z₁) = ${h1.toFixed(4)}\n\nz₂ = -0.3×2 + 0.8×3 - 0.2 = ${z2.toFixed(4)}\nh₂ = ReLU(z₂) = ${h2.toFixed(4)}\n\nŷ = 1.2×h₁ + 0.7×h₂ + 0.1\n  = ${y.toFixed(4)}`;}
+function loss(){let y=v("ly"),h=v("lh"),d=h-y,L=.5*d*d;document.getElementById("lout").textContent=`误差 = ŷ-y = ${d}\nL = ½×(${d})²\n  = ${L}`;}
+function gd(){let w=v("gw"),g=v("gg"),e=v("ge"),nw=w-e*g;document.getElementById("gout").textContent=`W_new = W_old - η×梯度\n      = ${w} - ${e}×${g}\n      = ${nw.toFixed(6)}`;}
+function answer(btn){btn.nextElementSibling.classList.toggle("show")}
+lr();activation();forward();loss();gd();
+</script>
+</body></html>

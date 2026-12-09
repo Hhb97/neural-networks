@@ -1,0 +1,47 @@
+# ── 导出数据 / 业务报告：绝不提交 ──────────────────────────
+# 本仓库是公开笔记站。任何从业务系统导出的设备清单、报表、
+# 台账都不属于这里，一旦提交即为公开泄露，且删除后仍留在 git 历史中。
+*.csv
+Devices*.csv
+Dispositivi*.csv
+Report_*.pdf
+Report_*.zip
+
+# ── 打包与二进制产物 ──────────────────────────────────
+*.apk
+*.tar.gz
+*.zip
+*.jar
+*.war
+*.class
+*_workspace.tar.gz
+
+# ── 构建输出 ────────────────────────────────────────
+target/
+build/
+dist/
+out/
+__pycache__/
+*.pyc
+
+# ── 数据集：由脚本按需下载（datasets.MNIST(download=True)） ──
+demo/data/
+data/MNIST/
+
+# ── IDE / 系统 ──────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ── 凭据 ────────────────────────────────────────────
+.env
+*.key
+*.pem
+*.jks
+*.keystore
+local.properties
+
+# ── 例外：站点需要的演示资源 ─────────────────────────
+!demo/sample_digits/*.png

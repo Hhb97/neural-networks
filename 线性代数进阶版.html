@@ -374,6 +374,7 @@
 
         /* 数据表格 */
         .data-table-wrap {
+            position: relative;
             overflow-x: auto;
             margin: 1rem 0;
         }
@@ -451,13 +452,16 @@
         .toc::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
-    </style>
+    .katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}
+</style>
+<style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
 </head>
 <body>
 
 <!-- ========= 侧边目录 ========= -->
 <nav class="toc" id="toc">
-    <h3>📚 线性代数 · 进阶版目录</h3>
+    <a class="nn-back" href="index.html">&larr; 返回首页</a>
+<h3>📚 线性代数 · 进阶版目录</h3>
     <ul>
         <li><a href="#ch1" class="active">1. 向量与空间</a></li>
         <li><a href="#ch2">2. 矩阵基础</a></li>

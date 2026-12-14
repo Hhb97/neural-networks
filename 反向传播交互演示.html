@@ -59,11 +59,13 @@
   .derive { background: #FAEEDA; border-left: 3px solid #BA7517; padding: 12px 16px; margin-top: 14px; font-size: 13px; color: #412402; }
   .derive code { font-family: ui-monospace, Consolas, monospace; background: rgba(0,0,0,.05); padding: 1px 4px; border-radius: 3px; }
 </style>
+<style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>反向传播：梯度怎么一层层传回来</h1>
+  <a class="nn-back" href="index.html">&larr; 返回首页</a>
+<h1>反向传播：梯度怎么一层层传回来</h1>
   <div class="sub">
     任务是<b>异或（XOR）</b>：两个输入不同时输出 1，相同时输出 0 —— 这是一条直线学不会的问题，必须靠隐藏层。
     网络结构 <b>2 → 2 → 1</b>，激活函数用 sigmoid。
@@ -107,10 +109,10 @@
     </div>
     <div class="card">
       <h3>四条样本的当前表现</h3>
-      <table>
+      <div style="overflow-x:auto"><table>
         <thead><tr><th>x₁</th><th>x₂</th><th>正确 y</th><th>预测 ŷ</th><th>误差</th></tr></thead>
         <tbody id="sampleBody"></tbody>
-      </table>
+      </table></div>
       <div class="hint">四个预测都接近 0 / 1 / 1 / 0，就说明学会异或了。</div>
     </div>
   </div>
@@ -136,10 +138,10 @@
 
   <div class="card">
     <h3>九个参数的当前值与梯度</h3>
-    <table>
+    <div style="overflow-x:auto"><table>
       <thead><tr><th>参数</th><th>当前值</th><th>梯度 ∂L/∂参数</th><th>η × 梯度</th><th>更新后</th></tr></thead>
       <tbody id="paramBody"></tbody>
-    </table>
+    </table></div>
     <div class="hint">
       梯度是四条样本的<b>平均值</b>（batch 梯度）。注意第一层的梯度普遍比第二层小 —— 这就是梯度往回传时的衰减。
     </div>

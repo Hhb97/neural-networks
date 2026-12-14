@@ -21,8 +21,8 @@
   .phase.now  { background:#185FA5; color:#fff; border-color:#185FA5; font-weight:500; }
 
   .main { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
-  .col-l { flex:1 1 400px; min-width:360px; }
-  .col-r { flex:1.05 1 420px; min-width:380px; }
+  .col-l { flex:1 1 400px; min-width:min(360px,100%); }
+  .col-r { flex:1.05 1 420px; min-width:min(380px,100%); }
   .card { background:#fff; border:1px solid #D3D1C7; border-radius:12px; padding:16px; margin-bottom:14px; }
   .card h3 { font-size:14px; font-weight:500; margin-bottom:10px; color:#444441; }
   svg { display:block; width:100%; height:auto; }
@@ -76,11 +76,13 @@
   .cnt { font-size:13px; color:#5F5E5A; font-variant-numeric:tabular-nums; }
   .kbd { font-size:12px; color:#888780; }
 </style>
+<style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>最简单的网络：1 个输入 → 1 个隐藏神经元 → 1 个输出</h1>
+  <a class="nn-back" href="index.html">&larr; 返回首页</a>
+<h1>最简单的网络：1 个输入 → 1 个隐藏神经元 → 1 个输出</h1>
   <div class="sub">
     专门搞清楚这条链：<code>x → z₁ → a₁(激活) → z₂ → ŷ(激活)</code>。
     重点看 <b>a₁</b> 这一个数字——它对隐藏层来说是"输出"，对输出层来说是"输入"，是同一个数，只是站的角度不同。

@@ -180,6 +180,7 @@ document.querySelectorAll('.mode-btn').forEach(btn => {
 document.getElementById('resampleBtn').addEventListener('click', () => { resample(); render(); });
 document.getElementById('pSlider').addEventListener('input', (e) => {
   document.getElementById('pVal').textContent = parseFloat(e.target.value).toFixed(2);
+  if (mode === 'train') { resample(); render(); }   // 拖动 p 立即看到效果
 });
 document.getElementById('playBtn').addEventListener('click', (e) => {
   if (playTimer) {

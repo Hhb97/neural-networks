@@ -14,7 +14,7 @@
   .sub { color:#5F5E5A; font-size:14px; margin-bottom:18px; }
   .card { background:#fff; border:1px solid #D3D1C7; border-radius:12px; padding:18px; margin-bottom:16px; }
   .row { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
-  .row > .card { flex:1; min-width:330px; margin-bottom:0; }
+  .row > .card { flex:1; min-width:min(330px,100%); margin-bottom:0; }
   svg { display:block; width:100%; height:auto; }
   .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
   button { font-family:inherit; font-size:14px; padding:8px 16px; border-radius:8px;
@@ -54,11 +54,13 @@
   .sw { display:inline-block; width:12px; height:3px; border-radius:2px; margin-right:5px; vertical-align:middle; }
   .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
 </style>
+<style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>加一个 sigmoid，会发生什么</h1>
+  <a class="nn-back" href="index.html">&larr; 返回首页</a>
+<h1>加一个 sigmoid，会发生什么</h1>
   <div class="sub">
     同一份数据、同样的四步流程，唯一的改动是给输出套上 <b>σ( )</b>。
     任务：根据<b>复习时长</b>预测<b>能不能及格</b>（0 或 1）。
@@ -121,11 +123,11 @@
       <select id="selSample"></select>
     </div>
     <div class="row" style="margin-bottom:0">
-      <div style="flex:1;min-width:330px">
+      <div style="flex:1;min-width:min(330px,100%)">
         <h3 style="font-size:14px">线性回归 <span class="tag tag-l">无激活</span></h3>
         <div class="readout" id="roL"></div>
       </div>
-      <div style="flex:1;min-width:330px">
+      <div style="flex:1;min-width:min(330px,100%)">
         <h3 style="font-size:14px">加了 sigmoid <span class="tag tag-r" id="tagR">逻辑回归 · MSE</span></h3>
         <div class="readout" id="roR"></div>
       </div>

@@ -14,7 +14,7 @@
   .sub { color:#5F5E5A; font-size:14px; margin-bottom:18px; }
   .card { background:#fff; border:1px solid #D3D1C7; border-radius:12px; padding:18px; margin-bottom:16px; }
   .row { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
-  .row > .card { flex:1; min-width:400px; margin-bottom:0; }
+  .row > .card { flex:1; min-width:min(400px,100%); margin-bottom:0; }
   svg { display:block; width:100%; height:auto; }
   .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
   button { font-family:inherit; font-size:14px; padding:8px 16px; border-radius:8px;
@@ -58,11 +58,13 @@
   .v-ok { background:#E1F5EE; color:#085041; }
   .v-no { background:#FCEBEB; color:#791F1F; }
 </style>
+<style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>同一套流程，两个模型：链条长了多少？</h1>
+  <a class="nn-back" href="index.html">&larr; 返回首页</a>
+<h1>同一套流程，两个模型：链条长了多少？</h1>
   <div class="sub">
     左边是<b>线性回归</b>（1 层，无激活），右边是<b>两层网络</b>（隐藏层 + sigmoid）。
     喂同样的数据、走同样的四步、共用同一个学习率 —— 唯一的区别就是<b>反向传播的链条长度</b>。

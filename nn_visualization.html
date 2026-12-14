@@ -22,8 +22,8 @@
   .phase.now  { background:#185FA5; color:#fff; border-color:#185FA5; font-weight:500; }
 
   .main { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
-  .col-l { flex:1 1 420px; min-width:380px; }
-  .col-r { flex:1.15 1 460px; min-width:400px; }
+  .col-l { flex:1 1 420px; min-width:min(380px,100%); }
+  .col-r { flex:1.15 1 460px; min-width:min(400px,100%); }
   .card { background:#fff; border:1px solid #D3D1C7; border-radius:12px; padding:16px; margin-bottom:14px; }
   .card h3 { font-size:14px; font-weight:500; margin-bottom:10px; color:#444441; }
   svg { display:block; width:100%; height:auto; }
@@ -79,11 +79,13 @@
   .cnt { font-size:13px; color:#5F5E5A; font-variant-numeric:tabular-nums; }
   .kbd { font-size:12px; color:#888780; }
 </style>
+<style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>神经网络前向 / 反向传播 · 逐步拆解</h1>
+  <a class="nn-back" href="index.html">&larr; 返回首页</a>
+<h1>神经网络前向 / 反向传播 · 逐步拆解</h1>
   <div class="sub">
     网络 <code>x → [h₁, h₂] → ŷ</code>，隐藏层用 ReLU，损失 <code>L = ½(ŷ−y)²</code>。
     每一步只做<b>一件事</b>，并且标出用到的每个数字<b>是从哪来的</b>。

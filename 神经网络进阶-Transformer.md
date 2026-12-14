@@ -3,6 +3,8 @@
 > 承接《[从机器学习到神经网络：零基础入门](从机器学习到神经网络-零基础入门.md)》第 15 节"第三步"的最后一个方向。
 > 也承接《[RNN 与 LSTM](神经网络进阶-RNN与LSTM.md)》结尾提到的那句话——**"现在多被 Transformer 替代"**。这一篇讲清楚：替代的原因是什么，Transformer 又是怎么工作的。
 > ChatGPT、GPT、Claude 这些大模型，底层结构都是 Transformer。
+>
+> 🧪 **配套演示**：[Self-Attention 可视化（含 √d_k 实验）](Transformer-Attention可视化.html)（§2–§5） · [位置编码](位置编码演示.html)（§6）
 
 ---
 

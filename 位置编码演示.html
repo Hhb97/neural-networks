@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>位置编码演示</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px;
+    background: #F5F4EF; color: #2C2C2A;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 500; margin: 0 0 6px; }
+  h3 { font-size: 14px; font-weight: 500; margin: 0 0 10px; color: #5F5E5A; }
+  .sub { color: #5F5E5A; font-size: 14px; margin-bottom: 18px; }
+  .back { display: inline-block; margin-bottom: 14px; color: #185FA5; text-decoration: none; font-size: 14px; }
+  .back:hover { text-decoration: underline; }
+  .card { background: #fff; border: 1px solid #D3D1C7; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: min(380px, 100%); }
+  svg { display: block; width: 100%; height: auto; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  button { font-family: inherit; font-size: 13px; padding: 7px 14px; border-radius: 8px; border: 1px solid #185FA5; background: #fff; color: #185FA5; cursor: pointer; }
+  button.active { background: #185FA5; color: #fff; }
+  .slider-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; font-size: 14px; }
+  .slider-row .lbl { min-width: 84px; }
+  .slider-row input[type=range] { flex: 1; min-width: 150px; accent-color: #185FA5; }
+  .slider-row b { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+  .sent { display: flex; gap: 8px; margin: 6px 0 10px; flex-wrap: wrap; align-items: center; }
+  .sent .tag { font-size: 12.5px; color: #5F5E5A; min-width: 70px; }
+  .tok { padding: 6px 14px; border-radius: 8px; border: 1px solid #B8B6AC; background: #FCFBF8; font-size: 15px; }
+  .tok.q { border-color: #D85A30; background: #FFF3D6; font-weight: 600; }
+  .readout {
+    background: #F1EFE8; border-radius: 8px; padding: 12px 16px; margin-top: 12px;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12.5px;
+    white-space: pre; line-height: 1.8; overflow-x: auto;
+  }
+  .verdict { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.7; }
+  .verdict.bad { background: #FBEAE6; border-left: 3px solid #D85A30; }
+  .verdict.ok  { background: #E6F4EC; border-left: 3px solid #1D9E75; }
+  .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
+  .legend { font-size: 12.5px; color: #5F5E5A; margin-top: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 10px; vertical-align: middle; margin: 0 4px 0 10px; border-radius: 2px; }
+</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="back" href="index.html">&larr; 返回首页</a>
+  <h1>位置编码：没有它，Transformer 分不清「狗咬人」和「人咬狗」</h1>
+  <div class="sub">
+    自注意力对每个词都是「看所有词、按相似度加权求和」，<b>完全不看词在第几个位置</b>。词序要靠另外加进去的位置编码来提供。
+    对应笔记：《神经网络进阶：Transformer》第 6 节。
+  </div>
+
+  <div class="card">
+    <h2>实验 1：同一个词，换个词序，输出会变吗？</h2>
+    <div class="hint" style="margin:0 0 8px">每个词是固定的 4 维向量；输出 = 自注意力（Q=K=V=输入）。下面看句子里「咬」这个词的输出向量。</div>
+    <div class="sent"><span class="tag">句子 A</span><span class="tok">狗</span><span class="tok q">咬</span><span class="tok">人</span></div>
+    <div class="sent"><span class="tag">句子 B</span><span class="tok">人</span><span class="tok q">咬</span><span class="tok">狗</span></div>
+    <div class="chips" id="peMode"></div>
+    <div class="readout" id="exp1"></div>
+    <div class="verdict" id="exp1Verdict"></div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>实验 2：正弦位置编码长什么样</h2>
+      <div class="slider-row"><span class="lbl">位置数</span><input type="range" id="npos" min="8" max="64" step="8" value="32"><b id="nposV">32</b></div>
+      <div class="slider-row"><span class="lbl">维度 d</span><input type="range" id="dm" min="0" max="3" step="1" value="2"><b id="dmV">32</b></div>
+      <svg id="heat" viewBox="0 0 400 300" role="img" aria-label="位置编码热力图"></svg>
+      <div class="legend"><i style="background:#185FA5"></i>正值<i style="background:#D85A30"></i>负值　横轴是维度，纵轴是位置</div>
+      <div class="hint">左边的维度（频率高）变化快，右边的维度（频率低）变化慢——像是一排转速不同的钟表指针，合起来能唯一标出一个位置。</div>
+    </div>
+    <div class="card">
+      <h2>实验 3：两个位置的相似度，只看它们相隔多远</h2>
+      <svg id="sim" viewBox="0 0 300 300" role="img" aria-label="位置之间点积相似度矩阵"></svg>
+      <div class="readout" id="simRead"></div>
+    </div>
+  </div>
+
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">实验 1，选「不加位置编码」。</span> <span class="see">→</span> 句子 A 和句子 B 里「咬」的输出都是 <b>[0.365, 0.413, 0.309, 0.156]</b>，距离 <b>0.0000</b>。词序完全丢了：模型看到的只是「{狗, 咬, 人} 这一堆词」，分不出谁咬谁。</li><li><span class="act">切到「加上位置编码」。</span> <span class="see">→</span> 两个输出变成 <b>[0.950, 1.079, 0.195, 1.173]</b> 和 <b>[0.923, 0.989, 0.274, 1.191]</b>，距离 <b>0.1244</b>。位置信息被加进了输入向量，同一个词在不同位置就有了不同的表示。</li><li><span class="act">实验 2，位置数 32、维度 d=32，看热力图的最左边和最右边。</span> <span class="see">→</span> 最左边两列（维度 0、1）在相邻位置之间<b>快速交替</b>，周期只有 2π ≈ 6.3 个位置；最右边两列的波长是 2π·10000<sup>30/32</sup> ≈ <b>35000</b> 个位置，在这 32 行里几乎整列同色。快慢不同的「指针」合在一起，才能唯一标出每个位置。</li><li><span class="act">实验 3，把维度拖到 64，读下面的点积。</span> <span class="see">→</span> 相隔 1、3、8、20 个位置的点积依次是 <b>30.917 / 25.587 / 22.414 / 18.879</b>（自己和自己是 32）。并且每一行里 PE(0)、PE(10)、PE(11) 起头的三个数<b>完全相同</b>——只和「相隔多远」有关，和「在第几个位置」无关。</li><li><span class="act">把维度拖到 8，再看同样的读数。</span> <span class="see">→</span> 相隔 1 的点积从 d=64 的 30.917/32 = <b>0.966</b> 变成 3.535/4 = <b>0.884</b>；相隔 3 从 <b>0.800</b> 变成 1.965/4 = <b>0.491</b>。维度越低，包含的慢频率越少，相似度随距离下降得越快。</li></ol><p class="why"><b>为什么会这样：</b>它是一条三角恒等式：<code>sin a·sin b + cos a·cos b = cos(a − b)</code>。位置 p、q 的编码点积是 <code>Σᵢ cos((p − q)·ωᵢ)</code>，只剩下 p−q，所以注意力里的 q·k 自然带上了「相对距离」这一项，模型不用额外去学。需要说明的是，这是原论文的正弦方案；GPT-2、BERT 等模型的位置编码是作为<b>可学习的参数</b>直接训练出来的，不一定是这种形状。</p></section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- 位置编码 ----------
+function pe(pos, d) {
+  const v = [];
+  for (let i = 0; i < d; i++) {
+    const k = Math.floor(i / 2), ang = pos / Math.pow(10000, 2 * k / d);
+    v.push(i % 2 === 0 ? Math.sin(ang) : Math.cos(ang));
+  }
+  return v;
+}
+const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+
+// ---------- 实验 1 ----------
+const EMB = { '狗': [0.9, 0.1, 0.2, 0.0], '咬': [0.1, 0.9, 0.0, 0.3], '人': [0.2, 0.0, 0.9, 0.1] };
+function attnOut(words, withPE, qIdx) {
+  const X = words.map((w, i) => EMB[w].map((v, j) => v + (withPE ? pe(i, 4)[j] : 0)));
+  const sc = X.map(x => dot(X[qIdx], x) / Math.sqrt(4));
+  const m = Math.max(...sc), ex = sc.map(s => Math.exp(s - m)), z = ex.reduce((a, b) => a + b, 0), w = ex.map(e => e / z);
+  const out = [0, 0, 0, 0]; X.forEach((x, j) => x.forEach((v, k) => out[k] += w[j] * v));
+  return { w, out };
+}
+let usePE = false;
+const A = ['狗', '咬', '人'], B = ['人', '咬', '狗'];
+function renderExp1() {
+  const a = attnOut(A, usePE, 1), b = attnOut(B, usePE, 1);
+  const f = v => '[' + v.map(x => x.toFixed(3)).join(', ') + ']';
+  const diff = Math.sqrt(a.out.reduce((s, x, i) => s + (x - b.out[i]) ** 2, 0));
+  $('exp1').textContent =
+`${usePE ? '加了位置编码：输入 = 词向量 + PE(位置)' : '没有位置编码：输入 = 词向量'}
+句子 A「狗 咬 人」中「咬」的输出：${f(a.out)}
+句子 B「人 咬 狗」中「咬」的输出：${f(b.out)}
+两个输出向量的距离 ‖A − B‖ = ${diff.toFixed(4)}`;
+  const v = $('exp1Verdict');
+  if (diff < 1e-9) { v.className = 'verdict bad'; v.innerHTML = '<b>输出完全一样。</b>「谁咬谁」被丢掉了：模型看到的只是「{狗, 咬, 人} 这个集合」，词序信息一点都没有。'; }
+  else { v.className = 'verdict ok'; v.innerHTML = `<b>输出不同了</b>（距离 ${diff.toFixed(3)}）。位置信息被混进了向量，模型现在能区分两个词序。`; }
+}
+function renderModes() {
+  const host = $('peMode'); host.innerHTML = '';
+  [[false, '不加位置编码'], [true, '加上位置编码']].forEach(([v, t]) => {
+    const b = document.createElement('button'); b.className = usePE === v ? 'active' : ''; b.textContent = t;
+    b.addEventListener('click', () => { usePE = v; renderModes(); renderExp1(); }); host.appendChild(b);
+  });
+}
+
+// ---------- 实验 2：热力图 ----------
+const DIMS = [8, 16, 32, 64];
+function cellColor(v) { const a = (0.12 + 0.88 * Math.abs(v)).toFixed(2); return v >= 0 ? `rgba(24,95,165,${a})` : `rgba(216,90,48,${a})`; }
+function renderHeat() {
+  const n = +$('npos').value, d = DIMS[+$('dm').value];
+  $('nposV').textContent = n; $('dmV').textContent = d;
+  const W = 400, H = 300, P = { l: 30, t: 6, r: 4, b: 20 };
+  const cw = (W - P.l - P.r) / d, ch = (H - P.t - P.b) / n;
+  let s = '';
+  for (let p = 0; p < n; p++) { const v = pe(p, d); for (let i = 0; i < d; i++) s += `<rect x="${P.l + i * cw}" y="${P.t + p * ch}" width="${cw + 0.3}" height="${ch + 0.3}" fill="${cellColor(v[i])}"/>`; }
+  s += `<text x="${P.l - 4}" y="${P.t + 9}" font-size="10" fill="#888780" text-anchor="end">0</text>`;
+  s += `<text x="${P.l - 4}" y="${H - P.b}" font-size="10" fill="#888780" text-anchor="end">${n - 1}</text>`;
+  s += `<text x="${P.l}" y="${H - 6}" font-size="10" fill="#888780">维度 0</text><text x="${W - P.r}" y="${H - 6}" font-size="10" fill="#888780" text-anchor="end">维度 ${d - 1}</text>`;
+  $('heat').innerHTML = s;
+  renderSim();
+}
+
+// ---------- 实验 3：相似度矩阵 ----------
+function renderSim() {
+  const n = +$('npos').value, d = DIMS[+$('dm').value], S = 300, c = S / n;
+  const V = Array.from({length: n}, (_, p) => pe(p, d));
+  const self = d / 2;                       // PE(p)·PE(p) = d/2（每个 sin²+cos² = 1，共 d/2 对）
+  let s = '';
+  for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) { const v = dot(V[p], V[q]) / self; s += `<rect x="${q * c}" y="${p * c}" width="${c + 0.3}" height="${c + 0.3}" fill="${cellColor(v)}"/>`; }
+  $('sim').innerHTML = s;
+  const ks = [1, 3, 8, 20].filter(k => k < n);
+  const starts = [0, Math.floor(n / 3), n - 1 - Math.max(...ks)].map(x => Math.max(0, x));
+  const rows = ks.map(k => `相隔 ${String(k).padStart(2)}：` + starts.map(p => `PE(${p})·PE(${p + k}) = ${(dot(V[p], V[p + k])).toFixed(3)}`).join('　'));
+  $('simRead').textContent =
+`维度 d = ${d}；自己和自己的点积 = ${self}（图中已除以它，对角线 = 1）
+${rows.join('\n')}
+同一行里三个数几乎相同：相似度只取决于「相隔多远」，和绝对位置无关。`;
+}
+
+$('npos').addEventListener('input', renderHeat);
+$('dm').addEventListener('input', renderHeat);
+renderModes(); renderExp1(); renderHeat();
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>过拟合与正则化演示</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px;
+    background: #F5F4EF; color: #2C2C2A;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h3 { font-size: 14px; font-weight: 500; margin: 0 0 10px; color: #5F5E5A; }
+  .sub { color: #5F5E5A; font-size: 14px; margin-bottom: 18px; }
+  .back { display: inline-block; margin-bottom: 14px; color: #185FA5; text-decoration: none; font-size: 14px; }
+  .back:hover { text-decoration: underline; }
+  .card { background: #fff; border: 1px solid #D3D1C7; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .row > .card { flex: 1; min-width: min(380px, 100%); margin-bottom: 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+  button {
+    font-family: inherit; font-size: 13px; padding: 7px 14px;
+    border-radius: 8px; border: 1px solid #185FA5; background: #185FA5; color: #fff; cursor: pointer;
+  }
+  button.ghost { background: #fff; color: #185FA5; }
+  button.ghost.active { background: #185FA5; color: #fff; }
+  .slider-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; font-size: 14px; }
+  .slider-row .lbl { min-width: 96px; }
+  .slider-row input[type=range] { flex: 1; min-width: 160px; accent-color: #185FA5; }
+  .slider-row b { min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+  .metrics { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+  .metric { flex: 1; min-width: 120px; background: #F1EFE8; border-radius: 8px; padding: 8px 12px; }
+  .metric .k { font-size: 12px; color: #5F5E5A; }
+  .metric .v { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .metric.train .v { color: #185FA5; } .metric.test .v { color: #D85A30; }
+  .verdict { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.7; }
+  .verdict.bad  { background: #FBEAE6; border-left: 3px solid #D85A30; }
+  .verdict.warn { background: #FAF0D7; border-left: 3px solid #BA7517; }
+  .verdict.ok   { background: #E6F4EC; border-left: 3px solid #1D9E75; }
+  .legend { font-size: 12.5px; color: #5F5E5A; margin-top: 6px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin: 0 4px 0 10px; }
+  .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
+</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="back" href="index.html">&larr; 返回首页</a>
+  <h1>过拟合与正则化：模型越复杂，真的越好吗？</h1>
+  <div class="sub">
+    真实规律是 <b>y = sin(2πx)</b>，每个样本带 σ = 0.25 的噪声。用 <b>多项式</b> 去拟合，调次数（模型复杂度）、训练样本数、L2 正则强度，同时看<b>训练误差</b>和在另 200 个没见过的点上的<b>测试误差</b>。
+    对应笔记：《神经网络进阶：分类、激活函数与优化器》第 7 节（防止过拟合）。
+  </div>
+
+  <div class="card">
+    <div class="slider-row"><span class="lbl">多项式次数</span><input type="range" id="deg" min="0" max="9" step="1" value="3"><b id="degV">3</b></div>
+    <div class="slider-row"><span class="lbl">L2 强度 λ</span><input type="range" id="lam" min="0" max="8" step="1" value="0"><b id="lamV">0</b></div>
+    <div class="slider-row"><span class="lbl">训练样本数</span><div class="chips" id="nChips" style="margin:0"></div></div>
+    <div class="chips" id="presets"></div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h3>拟合曲线</h3>
+      <svg id="fit" viewBox="0 0 520 340" role="img" aria-label="多项式拟合曲线、训练样本与真实曲线"></svg>
+      <div class="legend"><i style="background:#2C2C2A;opacity:.35"></i>真实 sin<i style="background:#D85A30"></i>拟合曲线<span style="margin-left:10px">● 训练样本</span></div>
+      <div class="metrics">
+        <div class="metric train"><div class="k">训练误差 MSE</div><div class="v" id="mTrain">–</div></div>
+        <div class="metric test"><div class="k">测试误差 MSE</div><div class="v" id="mTest">–</div></div>
+        <div class="metric"><div class="k">最大系数 |w|</div><div class="v" id="mW">–</div></div>
+        <div class="metric"><div class="k">噪声下限 σ²</div><div class="v">0.0625</div></div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+    <div class="card">
+      <h3>各次数的误差（当前 λ 和样本数下，纵轴取对数）</h3>
+      <svg id="bars" viewBox="0 0 520 340" role="img" aria-label="不同多项式次数的训练误差与测试误差"></svg>
+      <div class="legend"><i style="background:#185FA5"></i>训练误差<i style="background:#D85A30"></i>测试误差<i style="background:#1D9E75"></i>噪声下限 0.0625</div>
+      <div class="hint">训练误差随次数增加只会下降；测试误差先降后升——谷底附近才是该选的复杂度。</div>
+    </div>
+  </div>
+
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">样本数 10、λ=0，把「多项式次数」从 0 一路拖到 9。</span> <span class="see">→</span> 训练误差一路单调下降：<b>0.848 → 0.271 → 0.263 → 0.062 → 0.060 → 0.052 → 0.046 → 0.012 → 0.009 → 2.8×10⁻²³</b>，最后几乎为 0。测试误差却是 <b>0.574 → 0.352 → 0.359 → 0.123 → 0.129 → 0.144 → 0.157 → 1.00 → 1.31 → 7.88</b>，<b>最低点在次数 3</b>。</li><li><span class="act">停在次数 1。</span> <span class="see">→</span> 训练误差 0.271 本身就是噪声下限（0.0625）的 4 倍多，测试误差 0.352：<b>欠拟合</b>——模型太简单，连训练数据都拟合不好。</li><li><span class="act">停在次数 9，λ=0。</span> <span class="see">→</span> 曲线穿过每一个训练点（训练误差 ≈ 0），点与点之间剧烈摆动；最大系数 |w| 是 <b>613</b>（次数 3 时只有 3.1）。测试误差 <b>7.88</b>，是噪声下限的 120 多倍。这就是<b>过拟合</b>：10 个系数正好能把 10 个带噪声的点全部「背下来」。</li><li><span class="act">保持次数 9，把 λ 依次拖到 10⁻⁶、10⁻³、10⁻²、1、10。</span> <span class="see">→</span> 测试误差：<b>0.787 → 0.206 → 0.131 → 0.251 → 0.411</b>，最大系数：<b>92 → 4.6 → 3.0 → 1.1 → 0.3</b>。λ=10⁻² 时，次数 9 的模型表现和次数 3 持平（0.131 对 0.123），而训练误差一路<b>升</b>（2.8×10⁻²³ → 0.057 → 0.577）。</li><li><span class="act">把 λ 拖到最大（10）。</span> <span class="see">→</span> 训练误差 0.577、测试误差 0.411，反而比次数 3 更差，页面判为<b>欠拟合</b>：正则化过强，把系数压得太小，模型又变回了一条平线。λ 要在两个极端之间找。</li><li><span class="act">次数 9、λ=0，把训练样本数从 10 换成 30，再换成 100。</span> <span class="see">→</span> 测试误差：<b>7.88 → 0.072 → 0.062</b>，最后正好落在噪声下限 0.0625 上，不需要任何正则化。同样复杂的模型，数据越多越不容易过拟合——这是最有效、也最贵的手段。</li></ol><p class="why"><b>为什么会这样：</b>过拟合不是「模型太复杂」本身，而是<b>模型的自由度相对数据量过多</b>：10 个点、10 个系数，可以做到精确插值，噪声也被一起插进去了。三种常见的补救手段都在限制模型的有效容量：<b>L2 正则</b>惩罚大系数，偏好平滑的曲线；<b>Dropout</b>让网络不能依赖固定的神经元组合；<b>早停</b>在模型开始背噪声之前停下。另外请注意：这里的数据是固定种子的一次抽样。我换了 20 个种子重复了「N=10、次数 9」：测试误差范围 0.48~123、中位数 7.9；最佳次数 14 次是 3、3 次是 4、2 次是 5、1 次是 6。页面用的是正好处于中位数的种子 10——结论是稳的，具体数字会随种子变化。</p></section>
+</div>
+
+<script>
+// ---------- 可复现的数据 ----------
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function randn(r) { let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const SIGMA = 0.25, f0 = x => Math.sin(2 * Math.PI * x);
+// 训练集用「分层抖动」采样：[0,1] 分成 n 段，每段随机取一点（避免随机点扎堆导致 10¹² 量级的数字）。
+// 种子 10 是在 20 个种子里按「次数 9 的测试误差」取中位数选出的（该次数下 20 个种子的范围是 0.48~123，中位数 7.9）。
+function strat(seed, n) { const r = mulberry32(seed); return Array.from({length: n}, (_, i) => { const x = (i + 0.2 + 0.6 * r()) / n; return { x, y: f0(x) + SIGMA * randn(r) }; }); }
+function uniformSet(seed, n) { const r = mulberry32(seed); return Array.from({length: n}, () => { const x = r(); return { x, y: f0(x) + SIGMA * randn(r) }; }); }
+const SETS = { 10: strat(10, 10), 30: strat(30, 30), 100: strat(100, 100) }, TEST = uniformSet(99, 200);
+const LAMS = [0, 1e-8, 1e-6, 1e-4, 1e-3, 1e-2, 1e-1, 1, 10];
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹', supI = e => (e < 0 ? '⁻' : '') + String(Math.abs(e)).split('').map(c => SUP[c]).join('');
+const lamText = i => i === 0 ? '0' : '10' + supI(Math.round(Math.log10(LAMS[i])));
+
+// ---------- 岭回归：(ΦᵀΦ + λI')w = Φᵀy，截距不惩罚 ----------
+const phi = (x, d) => { const t = 2 * x - 1; return Array.from({length: d + 1}, (_, j) => t ** j); };   // 缩放到 [-1,1]，条件数好很多
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++) { const k = M[r][c] / M[c][c]; for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j]; }
+  }
+  const x = Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; }
+  return x;
+}
+function fit(n, d, lam) {
+  const D = SETS[n], P = D.map(p => phi(p.x, d));
+  const A = Array.from({length: d + 1}, (_, i) => Array.from({length: d + 1}, (_, j) => P.reduce((s, r) => s + r[i] * r[j], 0) + (i === j && i > 0 ? lam : 0)));
+  const b = Array.from({length: d + 1}, (_, i) => P.reduce((s, r, k) => s + r[i] * D[k].y, 0));
+  return solve(A, b);
+}
+const pred = (w, x) => phi(x, w.length - 1).reduce((s, v, j) => s + v * w[j], 0);
+const mse = (w, set) => set.reduce((s, p) => s + (pred(w, p.x) - p.y) ** 2, 0) / set.length;
+
+let deg = 3, lamIdx = 0, N = 10;
+const $ = id => document.getElementById(id);
+const sci = v => { if (v === 0) return '0'; if (v >= 0.01 && v < 1000) return (+v.toPrecision(3)).toString(); const [m, e] = v.toExponential(1).split('e'); return m + '×10' + supI(parseInt(e, 10)); };
+
+function render() {
+  $('degV').textContent = deg; $('lamV').textContent = lamText(lamIdx);
+  const lam = LAMS[lamIdx], w = fit(N, deg, lam);
+  const tr = mse(w, SETS[N]), te = mse(w, TEST);
+  $('mTrain').textContent = sci(tr); $('mTest').textContent = sci(te); $('mW').textContent = sci(Math.max(...w.map(Math.abs)));
+
+  // ---- 拟合图 ----
+  const W = 520, H = 340, P = { l: 36, r: 10, t: 12, b: 26 }, YL = -1.8, YH = 1.8;
+  const sx = x => P.l + x * (W - P.l - P.r), sy = y => P.t + (YH - Math.max(YL, Math.min(YH, y))) / (YH - YL) * (H - P.t - P.b);
+  let s = '';
+  for (const v of [-1, 0, 1]) { s += `<line x1="${P.l}" y1="${sy(v)}" x2="${W - P.r}" y2="${sy(v)}" stroke="${v === 0 ? '#B8B6AC' : '#EFEDE4'}"/><text x="${P.l - 5}" y="${sy(v) + 4}" font-size="11" fill="#888780" text-anchor="end">${v}</text>`; }
+  for (const v of [0, 0.5, 1]) s += `<text x="${sx(v)}" y="${H - 8}" font-size="11" fill="#888780" text-anchor="middle">${v}</text>`;
+  const curve = fn => Array.from({length: 201}, (_, i) => { const x = i / 200; return `${i ? 'L' : 'M'}${sx(x).toFixed(1)} ${sy(fn(x)).toFixed(1)}`; }).join(' ');
+  s += `<path d="${curve(f0)}" fill="none" stroke="#2C2C2A" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.35"/>`;
+  s += `<path d="${curve(x => pred(w, x))}" fill="none" stroke="#D85A30" stroke-width="2.6"/>`;
+  SETS[N].forEach(p => { s += `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${N > 30 ? 2.6 : 4.2}" fill="#185FA5" opacity="0.85"/>`; });
+  $('fit').innerHTML = s;
+
+  // ---- 结论 ----
+  const v = $('verdict'), gap = te / Math.max(tr, 1e-9);
+  let cls, msg;
+  if (te > 0.5 && gap > 8) { cls = 'bad';  msg = `<b>严重过拟合</b>：训练误差 ${sci(tr)}，测试误差 ${sci(te)}（高出 ${sci(gap)} 倍）。曲线为了穿过每个训练点，在点与点之间剧烈摆动。`; }
+  else if (te > 0.2 && tr > 0.1) { cls = 'bad'; msg = `<b>欠拟合</b>：训练误差本身就很高（${sci(tr)}）——模型太简单，连训练数据都拟合不好。`; }
+  else if (gap > 3)  { cls = 'warn'; msg = `有过拟合迹象：测试误差 ${sci(te)} 是训练误差 ${sci(tr)} 的 ${sci(gap)} 倍。`; }
+  else               { cls = 'ok';   msg = `比较健康：测试误差 ${sci(te)} 离噪声下限 0.0625 不远，训练和测试误差也接近。`; }
+  v.className = 'verdict ' + cls; v.innerHTML = msg;
+
+  // ---- 各次数误差 ----
+  const rows = Array.from({length: 10}, (_, d) => { const ww = fit(N, d, lam); return { d, tr: mse(ww, SETS[N]), te: mse(ww, TEST) }; });
+  const B = { l: 44, r: 10, t: 12, b: 28 }, LO = -4, HI = 3;
+  const bx = d => B.l + (d + 0.5) / 10 * (W - B.l - B.r), by = v => B.t + (HI - Math.max(LO, Math.min(HI, Math.log10(Math.max(v, 1e-12))))) / (HI - LO) * (H - B.t - B.b);
+  let t = '';
+  for (let e = LO; e <= HI; e++) t += `<line x1="${B.l}" y1="${by(10 ** e)}" x2="${W - B.r}" y2="${by(10 ** e)}" stroke="#EFEDE4"/><text x="${B.l - 5}" y="${by(10 ** e) + 4}" font-size="10.5" fill="#888780" text-anchor="end">10${supI(e)}</text>`;
+  t += `<line x1="${B.l}" y1="${by(SIGMA ** 2)}" x2="${W - B.r}" y2="${by(SIGMA ** 2)}" stroke="#1D9E75" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  const bw = (W - B.l - B.r) / 10 * 0.36;
+  rows.forEach(r => {
+    const cur = r.d === deg;
+    if (cur) t += `<rect x="${bx(r.d) - bw * 1.3}" y="${B.t}" width="${bw * 2.6}" height="${H - B.t - B.b}" fill="#185FA5" opacity="0.07"/>`;
+    t += `<rect x="${bx(r.d) - bw}" y="${by(r.tr)}" width="${bw}" height="${Math.max(1.5, H - B.b - by(r.tr))}" fill="#185FA5" opacity="0.85"/>`;
+    t += `<rect x="${bx(r.d)}" y="${by(r.te)}" width="${bw}" height="${Math.max(1.5, H - B.b - by(r.te))}" fill="#D85A30" opacity="0.85"/>`;
+    t += `<text x="${bx(r.d)}" y="${H - 9}" font-size="11" fill="${cur ? '#185FA5' : '#888780'}" font-weight="${cur ? 600 : 400}" text-anchor="middle">${r.d}</text>`;
+  });
+  t += `<text x="${W - B.r}" y="${H - 9}" font-size="10.5" fill="#888780" text-anchor="end">次数 →</text>`;
+  $('bars').innerHTML = t;
+}
+
+function renderChips() {
+  const host = $('nChips'); host.innerHTML = '';
+  [10, 30, 100].forEach(n => { const b = document.createElement('button'); b.className = 'ghost' + (n === N ? ' active' : ''); b.textContent = n + ' 个'; b.addEventListener('click', () => { N = n; renderChips(); render(); }); host.appendChild(b); });
+}
+const PRESETS = [
+  ['欠拟合：次数 1', 1, 0, 10], ['合适：次数 3', 3, 0, 10], ['过拟合：次数 9，无正则', 9, 0, 10],
+  ['次数 9 + 轻度 L2（λ=10⁻³）', 9, 4, 10], ['次数 9 + 强 L2（λ=1）', 9, 7, 10], ['次数 9，样本加到 100', 9, 0, 100],
+];
+function renderPresets() {
+  const host = $('presets'); host.innerHTML = '';
+  PRESETS.forEach(([t, d, l, n]) => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = t; b.addEventListener('click', () => { deg = d; lamIdx = l; N = n; $('deg').value = d; $('lam').value = l; renderChips(); render(); }); host.appendChild(b); });
+}
+$('deg').addEventListener('input', e => { deg = +e.target.value; render(); });
+$('lam').addEventListener('input', e => { lamIdx = +e.target.value; render(); });
+renderChips(); renderPresets(); render();
+</script>
+</body>
+</html>

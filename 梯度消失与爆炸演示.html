@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梯度消失与爆炸演示</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px;
+    background: #F5F4EF; color: #2C2C2A;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h3 { font-size: 14px; font-weight: 500; margin: 0 0 10px; color: #5F5E5A; }
+  .sub { color: #5F5E5A; font-size: 14px; margin-bottom: 18px; }
+  .back { display: inline-block; margin-bottom: 14px; color: #185FA5; text-decoration: none; font-size: 14px; }
+  .back:hover { text-decoration: underline; }
+  .card { background: #fff; border: 1px solid #D3D1C7; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  svg { display: block; width: 100%; height: auto; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  button {
+    font-family: inherit; font-size: 13px; padding: 7px 14px;
+    border-radius: 8px; border: 1px solid #185FA5; background: #185FA5; color: #fff; cursor: pointer;
+  }
+  button.ghost { background: #fff; color: #185FA5; }
+  button.ghost.active { background: #185FA5; color: #fff; }
+  button:active { transform: translateY(1px); }
+  .slider-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; font-size: 14px; }
+  .slider-row .lbl { min-width: 74px; }
+  .slider-row input[type=range] { flex: 1; min-width: 180px; accent-color: #185FA5; }
+  .slider-row b { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .verdict { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.7; }
+  .verdict.bad  { background: #FBEAE6; border-left: 3px solid #D85A30; }
+  .verdict.warn { background: #FAF0D7; border-left: 3px solid #BA7517; }
+  .verdict.ok   { background: #E6F4EC; border-left: 3px solid #1D9E75; }
+  .readout {
+    background: #F1EFE8; border-radius: 8px; padding: 12px 16px; margin-top: 12px;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12.5px;
+    white-space: pre; line-height: 1.8; overflow-x: auto;
+  }
+  .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
+  .presets-title { font-size: 13px; color: #5F5E5A; margin: 4px 0 8px; }
+</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="back" href="index.html">&larr; 返回首页</a>
+  <h1>梯度消失与爆炸：梯度一层层往回传，会变成多少？</h1>
+  <div class="sub">
+    把网络简化成一条链：每层只有 1 个神经元，所有层的权重都是 <b>w</b>，偏置为 0，输入 x = 1。
+    梯度从输出端往回传，每过一层就乘上 <b>|w · f′(z)|</b>（权重 × 激活函数的导数）——层数越多，这个数连乘的效果越极端。
+    对应笔记：《神经网络进阶：RNN 与 LSTM》第 5 节、《分类、激活函数与优化器》第 5 节。
+  </div>
+
+  <div class="card">
+    <h3>1. 选激活函数</h3>
+    <div class="chips" id="actChips"></div>
+
+    <h3>2. 调深度和权重</h3>
+    <div class="slider-row"><span class="lbl">层数 L</span><input type="range" id="L" min="2" max="40" step="1" value="10"><b id="Lv">10</b></div>
+    <div class="slider-row"><span class="lbl">权重 w</span><input type="range" id="W" min="0.2" max="3" step="0.1" value="1"><b id="Wv">1.0</b></div>
+
+    <div class="presets-title">或者直接试这几组：</div>
+    <div class="chips" id="presets"></div>
+  </div>
+
+  <div class="card">
+    <h3>梯度传到各层时的幅度（输出层 = 1，纵轴是以 10 为底的对数）</h3>
+    <svg id="chart" viewBox="0 0 900 340" role="img" aria-label="各层梯度幅度的对数柱状图"></svg>
+    <div class="verdict" id="verdict"></div>
+    <div class="readout" id="readout"></div>
+    <div class="hint">柱子在中线以上表示梯度被放大（&gt;1），在中线以下表示被缩小（&lt;1）。每往下一格代表小 10 倍。</div>
+  </div>
+
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">点「Sigmoid · 10 层 · w=1」。</span> <span class="see">→</span> 每层的系数都在 <b>0.20~0.22</b>（sigmoid 的导数上限是 0.25），连乘 9 次，传到第 1 层只剩输出层的 <b>1.4×10⁻⁶</b>。再点「30 层」：<b>1.5×10⁻¹⁹</b>——靠前的层几乎收不到信号。</li><li><span class="act">点「Sigmoid · 10 层 · w=4（加大权重）」。</span> <span class="see">→</span> 反而更糟：<b>8.5×10⁻¹¹</b>。权重大了，z 也大，sigmoid 进入饱和区，导数更小。拖 w 从 0.2 扫到 3.0，10 层 sigmoid 最好也只有 <b>9.3×10⁻⁶</b>（w=1.6），没有任何一个 w 能把它救回来。</li><li><span class="act">点「Tanh · 30 层 · w=1」，再点「w=1.5」。</span> <span class="see">→</span> w=1 时只衰减到 <b>0.022</b>（比同样 30 层的 sigmoid 好 17 个数量级）；w 提到 1.5 就掉到 <b>1.6×10⁻¹²</b>。tanh 只在 w≈1 这个窄窗口里才算稳：30 层下，w=0.5 / 0.8 / 0.9 / 1.0 / 1.1 / 1.2 / 2.0 依次是 <b>1.7×10⁻⁹ / 8.1×10⁻⁴ / 0.012 / 0.022 / 7.8×10⁻⁴ / 6.3×10⁻⁶ / 2.5×10⁻²³</b>。</li><li><span class="act">点「ReLU · 30 层 · w=1」。</span> <span class="see">→</span> 每层系数恰好是 <b>1</b>，传到第 1 层仍是 <b>1</b>：ReLU 在正半轴导数为 1，不会额外衰减。</li><li><span class="act">点「w=0.8」和「w=1.2」，再把层数滑块从 10 拖到 40。</span> <span class="see">→</span> ReLU 的每层系数<b>就等于 w</b>，所以连乘就是 w 的幂。w=0.8：10/20/30/40 层依次是 <b>0.134 / 0.0144 / 0.00155 / 0.000166</b>；w=1.2：<b>5.2 / 32 / 198 / 1220</b>。同一个 w，层数越多越极端。</li><li><span class="act">固定 ReLU，比较 10 层和 30 层「哪些 w 还算稳定」（传到第 1 层在 0.1~10 之间）。</span> <span class="see">→</span> 10 层时 w 取 <b>0.8~1.2</b> 都行；30 层时在 0.1 的步长下只剩 <b>w=1.0</b>。网络越深，对权重大小越苛刻——这就是初始化方法（He、Xavier）存在的原因。</li></ol><p class="why"><b>为什么会这样：</b>反向传播的链式法则把每一层的 <code>w·f′(z)</code> 乘起来，L 层就是 L−1 个因子相乘：只要因子稳定地小于 1，结果就按指数缩小；稳定地大于 1，就按指数放大。Sigmoid 的导数最大只有 0.25，所以光靠它就几乎注定消失；ReLU 把「激活函数那一项」固定成 1，剩下的只取决于权重，于是可以通过<b>初始化让每层系数≈1</b>。残差连接、LSTM 的细胞状态走的是另一条思路：不去调每层的系数，而是另开一条乘数恒为 1 的通路。</p></section>
+</div>
+
+<script>
+const sg = z => 1 / (1 + Math.exp(-z));
+const ACTS = {
+  sigmoid: { name: 'Sigmoid', f: sg,                 d: z => sg(z) * (1 - sg(z)),         color: '#185FA5' },
+  tanh:    { name: 'Tanh',    f: Math.tanh,         d: z => 1 - Math.tanh(z) ** 2,        color: '#7B4B94' },
+  relu:    { name: 'ReLU',    f: z => Math.max(0, z), d: z => z > 0 ? 1 : 0,               color: '#0F6E56' },
+  leaky:   { name: 'Leaky ReLU', f: z => z > 0 ? z : 0.1 * z, d: z => z > 0 ? 1 : 0.1,   color: '#BA7517' },
+};
+let act = 'sigmoid', L = 10, w = 1.0;
+
+const $ = id => document.getElementById(id);
+const sup = s => s.replace(/[-0-9]/g, c => ({'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'}[c]));
+function sci(x) {
+  if (x === 0) return '0';
+  const e = x.toExponential(1), [m, ex] = e.split('e');
+  const n = parseInt(ex, 10);
+  if (n >= -2 && n <= 3) return (+x.toPrecision(3)).toString();
+  return m + '×10' + sup(String(n));
+}
+
+// 每层的放大系数 |w·f′(z)|，以及传到第 l 层时的累积幅度 g[l] = ∏_{k=l+1..L} factor_k（g[L] = 1）
+function compute() {
+  const A = ACTS[act]; let a = 1.0; const factors = [];
+  for (let k = 1; k <= L; k++) {
+    const z = w * a;
+    factors.push(Math.abs(w * A.d(z)));
+    a = A.f(z);
+  }
+  const g = Array(L + 1).fill(1);
+  for (let l = L - 1; l >= 0; l--) g[l] = g[l + 1] * factors[l];
+  return { factors, g };
+}
+
+function render() {
+  const { factors, g } = compute();
+  $('Lv').textContent = L; $('Wv').textContent = w.toFixed(1);
+
+  // ---- 图：g[1..L] 的 log10 ----
+  const logs = []; for (let l = 1; l <= L; l++) logs.push(g[l] > 0 ? Math.log10(g[l]) : -30);
+  const lo = Math.min(-2, Math.floor(Math.min(...logs)) - 1), hi = Math.max(2, Math.ceil(Math.max(...logs)) + 1);
+  const W = 900, H = 340, P = { l: 56, r: 14, t: 16, b: 48 };
+  const px = i => P.l + (i + 0.5) / L * (W - P.l - P.r);
+  const bw = Math.max(3, (W - P.l - P.r) / L * 0.72);
+  const py = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
+  let s = '';
+  const step = Math.max(1, Math.round((hi - lo) / 8));
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    s += `<line x1="${P.l}" y1="${py(v)}" x2="${W - P.r}" y2="${py(v)}" stroke="${v === 0 ? '#8d8b82' : '#EFEDE4'}" stroke-width="${v === 0 ? 1.6 : 1}"/>`;
+    s += `<text x="${P.l - 6}" y="${py(v) + 4}" font-size="11" fill="#888780" text-anchor="end">10${sup(String(v))}</text>`;
+  }
+  const col = ACTS[act].color;
+  logs.forEach((v, i) => {
+    const y0 = py(0), y1 = py(Math.max(lo, Math.min(hi, v)));
+    s += `<rect x="${px(i) - bw/2}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.max(1.2, Math.abs(y1 - y0))}" rx="2" fill="${v >= 0 ? '#D85A30' : col}" opacity="0.88"/>`;
+    if (L <= 20 || (i + 1) % 5 === 0 || i === 0) s += `<text x="${px(i)}" y="${H - 30}" font-size="11" fill="#888780" text-anchor="middle">${i + 1}</text>`;
+  });
+  s += `<text x="${W - P.r}" y="${H - 8}" font-size="11" fill="#888780" text-anchor="end">层号 →（第 ${L} 层是输出层，梯度从这里出发）</text>`;
+  $('chart').innerHTML = s;
+
+  // ---- 结论 ----
+  const g1 = g[1], v = $('verdict');
+  let cls, msg;
+  if (g1 < 1e-3)      { cls = 'bad';  msg = `<b>梯度消失</b>：传到第 1 层时只剩输出层的 <b>${sci(g1)}</b> 倍。靠前的层几乎收不到信号，学习率再大也推不动。`; }
+  else if (g1 > 1e3)  { cls = 'bad';  msg = `<b>梯度爆炸</b>：传到第 1 层时是输出层的 <b>${sci(g1)}</b> 倍，一次更新就会把参数冲飞（损失变成 NaN）。`; }
+  else if (g1 < 0.1 || g1 > 10) { cls = 'warn'; msg = `传到第 1 层时是输出层的 <b>${sci(g1)}</b> 倍：已经偏离 1 比较远，层数再多就会出问题。`; }
+  else                { cls = 'ok';   msg = `传到第 1 层时是输出层的 <b>${sci(g1)}</b> 倍：梯度基本保持在同一量级，<b>稳定</b>。`; }
+  v.className = 'verdict ' + cls; v.innerHTML = msg;
+
+  // ---- 读数 ----
+  const A = ACTS[act];
+  const fs = factors.map(x => x.toFixed(4));
+  const show = L <= 6 ? fs.map((x, i) => `第 ${i+1} 层 ${x}`).join('，') : `第 1 层 ${fs[0]}，第 2 层 ${fs[1]}，… ，第 ${L} 层 ${fs[L-1]}`;
+  $('readout').textContent =
+`激活函数 ${A.name}　权重 w = ${w.toFixed(1)}　层数 L = ${L}
+每层的放大系数 |w·f′(z)|：${show}
+连乘到第 1 层：${factors.slice(1).map(x => x.toFixed(3)).slice(0, 4).join(' × ')}${L > 5 ? ' × …' : ''} = ${sci(g1)}
+（第 1 层自己的系数不算：梯度是从输出层往回传到第 1 层的输出，共经过 ${L - 1} 个系数）`;
+}
+
+// ---------- 控件 ----------
+function renderChips() {
+  const host = $('actChips'); host.innerHTML = '';
+  Object.keys(ACTS).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'ghost' + (k === act ? ' active' : ''); b.textContent = ACTS[k].name;
+    b.addEventListener('click', () => { act = k; renderChips(); render(); });
+    host.appendChild(b);
+  });
+}
+const PRESETS = [
+  ['Sigmoid · 10 层 · w=1',  'sigmoid', 10, 1.0],
+  ['Sigmoid · 30 层 · w=1',  'sigmoid', 30, 1.0],
+  ['Sigmoid · 10 层 · w=4（加大权重）', 'sigmoid', 10, 4.0],
+  ['Tanh · 30 层 · w=1',     'tanh', 30, 1.0],
+  ['Tanh · 30 层 · w=1.5',   'tanh', 30, 1.5],
+  ['ReLU · 30 层 · w=1',     'relu', 30, 1.0],
+  ['ReLU · 30 层 · w=0.8',   'relu', 30, 0.8],
+  ['ReLU · 30 层 · w=1.2',   'relu', 30, 1.2],
+];
+function renderPresets() {
+  const host = $('presets'); host.innerHTML = '';
+  PRESETS.forEach(([t, a, l, ww]) => {
+    const b = document.createElement('button'); b.className = 'ghost'; b.textContent = t;
+    b.addEventListener('click', () => { act = a; L = l; w = ww; $('L').value = l; $('W').value = ww; renderChips(); render(); });
+    host.appendChild(b);
+  });
+}
+$('L').addEventListener('input', e => { L = +e.target.value; render(); });
+$('W').addEventListener('input', e => { w = +e.target.value; render(); });
+
+renderChips(); renderPresets(); render();
+</script>
+</body>
+</html>

@@ -54,6 +54,17 @@
   }
   .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
 </style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -95,6 +106,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">「朴素 RNN」，用默认序列 1.0 / 2.0 / −1.0 / 0.5 / 1.5，点 5 次「下一步」。</span> <span class="see">→</span> h 依次是 <b>0.462 → 0.879 → 0.200 → 0.389 → 0.786</b>。第 3 步输入 −1，h 从 0.879 一下被拉到 0.200：唯一的 h 既要记旧信息、又要接新输入，很容易被覆盖。</li><li><span class="act">切到「LSTM」，同样的序列再走 5 步。</span> <span class="see">→</span> h 是 <b>0.174、0.483、0.105、0.162、0.396</b>，细胞状态 C 是 <b>0.298、0.833、0.231、0.296、0.687</b>。h 比 RNN 小不少：<code>h = o × tanh(C)</code>，输出门 o 只有 0.46~0.71，又打了折扣。</li><li><span class="act">在 LSTM 里重点看第 3 步（输入 x₃ = −1）。</span> <span class="see">→</span> 遗忘门掉到 <b>0.412</b>（前两步是 0.622、0.741），候选值 C̃ = −0.298，于是 C 从 0.833 跌到 <b>0.231</b>。门控让网络在遇到与之前相反的输入时，主动少保留旧内容。</li><li><span class="act">把 LSTM 的每一步的 f、i 逐个看一遍。</span> <span class="see">→</span> 遗忘门依次是 0.622、0.741、0.412、0.570、0.690，输入门是 0.646、0.775、0.377、0.580、0.718——两者几乎同升同降，因为它们的权重被写成了差不多的值。</li><li><span class="act">点「换一组序列」多试几组，留意 LSTM 的遗忘门。</span> <span class="see">→</span> 遗忘门始终在 <b>0.21~0.79</b> 之间（<code>f = σ(0.5x + 0.3h)</code>，x、h 的范围决定了上下限），永远不会接近 1。这是手写权重的局限。</li></ol><p class="why"><b>为什么会这样：</b><b>请不要把这个演示读成「LSTM 记得更久」。</b>我用同一套公式做了对照：把 x₁ 从 1.0 改成 −2.0、其余不变，最终的 h 在 RNN 里变化 0.110，在 LSTM 里只变化 0.050——这里的 LSTM 并没有记得更牢。（相对衰减倒是慢一些：x₁ 的影响从第 1 步到第 5 步，RNN 只剩 9%，LSTM 还剩 22%。）LSTM 的优势来自<b>训练后</b>的遗忘门：当它学会取值接近 1，<code>C<sub>t</sub> = f·C<sub>t−1</sub> + i·C̃</code> 就几乎是原样搬运，梯度沿 C 回传时只乘一个接近 1 的 f；而 RNN 每一步都要乘 <code>W<sub>h</sub>·(1−h²)</code>，这里 W<sub>h</sub>=0.8，步数一多就衰减掉了。这个演示展示的是<b>机制</b>，不是训练后的效果。</p></section>
 </div>
 
 <script>

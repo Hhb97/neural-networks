@@ -44,6 +44,17 @@
     margin-top: 12px; font-size: 13px; color: #412402;
   }
 </style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -76,6 +87,7 @@
     <div class="note" id="modeNote"></div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">训练模式、p=0.40，连点几次「重新采样」。</span> <span class="see">→</span> 两层共 <b>12</b> 个隐藏神经元，平均每次关掉约 4.8 个（≈40%），但每次关<b>哪几个</b>都不同。输入层和输出层从不被关闭。</li><li><span class="act">拖动 p 滑块（现在会立即重新采样）。</span> <span class="see">→</span> p=0.7 时平均只剩约 3.6 个神经元在工作；p=0.1 时通常只关 1 个左右。p 越大，每一步看到的「小网络」越单薄。</li><li><span class="act">切到「推理模式」。</span> <span class="see">→</span> 12 个神经元<b>全部参与</b>，且「重新采样」「自动循环」两个按钮变灰——预测时不再随机（对应代码里的 <code>model.eval()</code>）。</li><li><span class="act">算一算：12 个神经元，每个「开」或「关」。</span> <span class="see">→</span> 共有 2¹² = <b>4096</b> 种不同的小网络。每一步训练其中随机的一个，它们<b>共享同一套权重</b>，等于同时训练了 4096 个网络，推理时再取近似平均。</li><li><span class="act">关于「训练时放大」：p=0.4 时留下的神经元输出要乘 <code>1/(1−p)</code>。</span> <span class="see">→</span> 约 <b>×1.67</b>；p=0.7 时是 <b>×3.33</b>。这样训练时和推理时的<b>期望输出一致</b>，推理阶段才能直接全开、不用再缩放。</li></ol><p class="why"><b>为什么会这样：</b>如果某些神经元总是一起工作，它们会互相「搭便车」（co-adaptation）：单个神经元学不到有用的东西，只在搭档在场时才管用。Dropout 让搭档随时可能缺席，逼着每个神经元自己学到有用的特征，所以能缓解过拟合。</p></section>
 </div>
 
 <script>

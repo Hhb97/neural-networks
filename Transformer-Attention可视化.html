@@ -49,6 +49,25 @@
     white-space: pre; line-height: 1.8; overflow-x: auto;
   }
   .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
+  .dim-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
+  .dim-row input[type=range] { flex: 1; min-width: 180px; accent-color: #185FA5; }
+  .dim-row b { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+  .cmp { display: flex; gap: 22px; flex-wrap: wrap; }
+  .cmp > div { flex: 1; min-width: 250px; }
+  .mini-title { font-size: 13px; color: #5F5E5A; margin-bottom: 4px; }
+  .cmp .bars { margin-top: 4px; }
+  .cmp .bar-fill.raw { background: #D85A30; }
+</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
 </style>
 </head>
 <body>
@@ -89,6 +108,22 @@
     <div class="readout" id="readout"></div>
   </div>
 
+  <div class="card">
+    <h3>实验：为什么要除以 √d_k？</h3>
+    <div class="hint" style="margin:0 0 12px">上面的演示只有 4 维、数值都小，看不出缩放的作用。这里用<b>随机向量</b>（固定种子）：1 个 Query、8 个 Key，每个分量服从标准正态分布。拖动维度 d_k，对比 softmax 前是否缩放。</div>
+    <div class="dim-row">
+      <span>维度 d_k</span>
+      <input type="range" id="dSlider" min="0" max="4" step="1" value="0">
+      <b id="dVal">4</b>
+    </div>
+    <div class="cmp">
+      <div><div class="mini-title">不缩放：softmax(q·k)</div><div class="bars" id="barsRaw"></div></div>
+      <div><div class="mini-title">缩放：softmax(q·k / √d_k)</div><div class="bars" id="barsSc"></div></div>
+    </div>
+    <div class="readout" id="scaleReadout"></div>
+  </div>
+
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">保持「不分头」，Query 选「它」。</span> <span class="see">→</span> 关注度最高的是 <b>垫子 19.4%</b>，其次是「它」自己 18.6%、<b>猫 13.9%</b>、软 12.6%。手造的向量让代词「它」同时像「猫」和「垫子」，所以两者都分到了较多权重。</li><li><span class="act">点「头 1」，再点「头 2」，Query 仍是「它」。</span> <span class="see">→</span> 头 1（只用第 0、1 维）最关注 <b>猫 18.1%</b>；头 2（只用第 2、3 维）最关注 <b>垫子 17.4%</b>、软 16.4%。不同的头只看向量的不同部分，所以关注的对象不同——这就是多头注意力的意义。</li><li><span class="act">看右边的矩阵，数一数每行的和。</span> <span class="see">→</span> 每一行加起来都是 <b>100%</b>（行 = Query，对所有 Key 做 softmax）。但每一<b>列</b>的和不是 100%，没有这个约束。</li><li><span class="act">注意最大的权重也只有 19.4%。</span> <span class="see">→</span> 8 个词完全均匀时每个是 12.5%，这里的分布很平。原因是这个演示的向量只有 <b>4 维、数值都小</b>，点积本身就小，softmax 出来自然平坦。真实模型不是这样——见下一个实验。</li><li><span class="act">在「实验」卡片里，把 d_k 从 4 拖到 1024，看左边（不缩放）的最大权重。</span> <span class="see">→</span> 依次是 <b>91.4% → 86.1% → 96.0% → 99.3% → 100.0%</b>：维度越大，越接近 one-hot。右边（缩放后）始终在 <b>25%~64%</b>。（固定种子的一次抽样，所以中间不严格单调。）</li><li><span class="act">看 d_k=256 和 1024 时「最大项的梯度因子 p(1−p)」。</span> <span class="see">→</span> d=256：不缩放 <b>0.0066</b>，缩放后 <b>0.19</b>（差约 29 倍）；d=1024：不缩放 <b>0.000021</b>，缩放后 <b>0.21</b>（差约 1 万倍）。注意力一旦变成 one-hot，梯度几乎为零，这一层就学不动了。</li></ol><p class="why"><b>为什么会这样：</b>两个均值为 0、方差为 1 的独立变量相乘，方差仍是 1；把 d_k 项加起来，点积的方差是 d_k，标准差是 <code>√d_k</code>。分数的尺度随维度增大，softmax 就越来越尖。除以 <code>√d_k</code> 恰好把方差拉回 1，让无论 d_k 是 64 还是 1024，softmax 都停在「有梯度」的区间里。这不是调参技巧，是一个简单的方差计算。</p></section>
 </div>
 
 <script>
@@ -210,6 +245,57 @@ document.getElementById('headRow').querySelectorAll('.head-btn').forEach(btn => 
 });
 
 renderAll();
+
+// ---------- 实验：为什么要除以 √d_k ----------
+const DIMS = [4, 16, 64, 256, 1024];
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function randn(r) {
+  let u = 0, v = 0;
+  while (u === 0) u = r();
+  while (v === 0) v = r();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function stableSoftmax(a) {
+  const m = Math.max(...a), ex = a.map(x => Math.exp(x - m)), s = ex.reduce((p, c) => p + c, 0);
+  return ex.map(e => e / s);
+}
+function scaleExperiment(d) {
+  const r = mulberry32(7);
+  const q = Array.from({length: d}, () => randn(r));
+  const K = Array.from({length: 8}, () => Array.from({length: d}, () => randn(r)));
+  const raw = K.map(k => q.reduce((s, v, i) => s + v * k[i], 0));
+  const mean = raw.reduce((a, b) => a + b, 0) / raw.length;
+  const std = Math.sqrt(raw.reduce((a, b) => a + (b - mean) ** 2, 0) / raw.length);
+  const wRaw = stableSoftmax(raw), wSc = stableSoftmax(raw.map(x => x / Math.sqrt(d)));
+  return { raw, std, wRaw, wSc };
+}
+function barsHTML(w, cls) {
+  return w.map((x, j) => `<div class="bar-row"><div class="w">K${j+1}</div><div class="bar-bg"><div class="bar-fill ${cls}" style="width:${(x*100).toFixed(1)}%"></div></div><div class="val">${(x*100).toFixed(1)}%</div></div>`).join('');
+}
+function renderScaleExp() {
+  const d = DIMS[+document.getElementById('dSlider').value];
+  document.getElementById('dVal').textContent = d;
+  const { std, wRaw, wSc } = scaleExperiment(d);
+  document.getElementById('barsRaw').innerHTML = barsHTML(wRaw, 'raw');
+  document.getElementById('barsSc').innerHTML = barsHTML(wSc, '');
+  const mx = a => Math.max(...a);
+  document.getElementById('scaleReadout').textContent =
+`d_k = ${d}
+点积 q·k 的标准差 ≈ ${std.toFixed(2)}（理论值 √d_k = ${Math.sqrt(d).toFixed(2)}）
+不缩放：最大权重 = ${(mx(wRaw)*100).toFixed(1)}%
+缩放后：最大权重 = ${(mx(wSc)*100).toFixed(1)}%
+最大项的梯度因子 p(1−p)：不缩放 ${(mx(wRaw)*(1-mx(wRaw))).toPrecision(2)}　缩放后 ${(mx(wSc)*(1-mx(wSc))).toPrecision(2)}
+（8 个 Key 完全均匀时，每个是 12.5%；p 越接近 1，梯度因子越接近 0）`;
+}
+document.getElementById('dSlider').addEventListener('input', renderScaleExp);
+renderScaleExp();
 </script>
 </body>
 </html>

@@ -59,6 +59,17 @@
   .v-no { background:#FCEBEB; color:#791F1F; }
 </style>
 <style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -155,6 +166,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">保持学习率 1.0，点「自动训练」，看左边（线性回归）的损失。</span> <span class="see">→</span> 第 1 轮是 0.158，到第 500 轮就是 <b>0.1250</b>，之后再也不变。四条样本的预测全是 <b>0.5</b>——直线对异或「放弃了」，只给出平均值。</li><li><span class="act">看这个 0.125 是怎么来的。</span> <span class="see">→</span> 目标是 0、1、1、0，任何常数预测里最好的是平均值 0.5，此时每条的误差是 0.5，损失 <code>½·0.5² = 0.125</code>。<b>一条直线在异或上能做到的极限就是它</b>。</li><li><span class="act">再看右边（两层网络）的损失。</span> <span class="see">→</span> 第 1 轮 0.1256，第 500 轮 0.1191，第 1000 轮 0.0993，<b>第 3000 轮才降到 0.0062</b>（预测约 0.125 / 0.875 / 0.916 / 0.105）。前 1000 轮几乎没进展，然后才下去。</li><li><span class="act">展开「完整计算过程」，看 δ（误差信号）。</span> <span class="see">→</span> 初始时第 2 条样本的 δ₂ = −0.140，而 δ₁ = −0.025 / +0.028，已经小了 5 倍；走 200 轮后 δ₁ 约 ±0.016~0.019，小了 7~9 倍。每穿过一层 sigmoid，信号就被乘上一个 ≤0.25 的数。</li><li><span class="act">把学习率拖到滑块最大值 1.2。</span> <span class="see">→</span> 线性回归那边<b>仍然稳定</b>（损失 0.125）。滑块只到 1.2；如果在代码里把学习率设成 1.5，线性回归一侧走 300 步就会发散到 10⁸³ 量级——所以界面上碰不到发散。</li></ol><p class="why"><b>为什么会这样：</b>链式法则每多一层就多乘两项（一项权重、一项激活导数）。线性回归的「激活」是恒等函数，导数恒为 1，乘了等于没乘，所以链条短、梯度大；两层网络多出的 sigmoid 导数最大只有 0.25。这就是为什么深层网络早期用 sigmoid 难以训练，后来换成导数为 1 的 ReLU 和残差连接。</p></section>
 </div>
 
 <script>

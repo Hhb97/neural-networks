@@ -55,6 +55,17 @@
   .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
 </style>
 <style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -164,6 +175,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">保持默认（MSE），点「走 200 步」。</span> <span class="see">→</span> 右边（加 sigmoid，η=1.0）的损失约 <b>0.0691</b>，已接近它的极限 0.0673；左边直线（η=0.1）跑 2000 步后是 0.0656，参数 w=0.235、b=−0.154。</li><li><span class="act">把右边学习率拖到 0.2，再走 200 步。</span> <span class="see">→</span> 损失还有 <b>0.0862</b>，要走约 1000 步才到 0.0691——同样的结果慢了 5 倍。sigmoid 把梯度乘上了 σ′≤0.25，所以它的学习率要比直线大得多才推得动。</li><li><span class="act">把右侧损失切成「交叉熵」，η 回到 1.0，走几千步。</span> <span class="see">→</span> 损失稳定在 <b>0.4015</b>，参数 w=1.50、b=−4.08。注意：<b>MSE 的 0.0673 和交叉熵的 0.4015 不能比大小</b>，它们是两把不同的尺子。</li><li><span class="act">在交叉熵下把 η 依次拖到 1.8、2.0。</span> <span class="see">→</span> η 到 <b>1.8</b> 都稳稳停在 0.4015；到 <b>2.0</b> 就卡在 0.4408，而且最近 30 步里有 15 次损失回升——在两个点之间来回跳，收敛不到最优。</li><li><span class="act">继续把 η 拖到 3.0、4.0。</span> <span class="see">→</span> 损失被卡在 0.543、0.667，比最优高得越来越多，参数 b 被甩到 −6.6、−8.6。学习率过大并不会让它「更快到」，只会让它到不了。</li></ol><p class="why"><b>为什么会这样：</b><code>MSE + sigmoid</code> 的梯度里带着 <code>ŷ(1−ŷ)</code>：预测越接近 0 或 1，这个因子越小，错得离谱时反而推不动（梯度消失）。交叉熵的导数里恰好有一个 <code>1/(ŷ(1−ŷ))</code> 把它约掉，梯度回到 <code>(ŷ−y)·x</code>——这是分类任务用交叉熵的原因。</p></section>
 </div>
 
 <script>

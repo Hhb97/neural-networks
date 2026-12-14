@@ -50,6 +50,17 @@
   h3 { font-size: 15px; font-weight: 500; margin: 0 0 10px; }
 </style>
 <style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -101,6 +112,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">点「η=0.10 正常」，连点「下一步」10 次。</span> <span class="see">→</span> w 走到 <b>2.678</b>，离目标 3 还差 0.322。每一步，「离目标的距离」都被乘上 <b>0.8</b>（看表格第三列的梯度，每行是上一行的 0.8 倍）。要到 |w−3|&lt;0.01 需要 <b>26</b> 步。</li><li><span class="act">点「η=0.05 太小」，播放到结束。</span> <span class="see">→</span> 每步距离只乘 0.9，要 <b>55</b> 步才走完同样的路——学习率减半，步数多了一倍有余。</li><li><span class="act">点「η=0.50 一步到位」。</span> <span class="see">→</span> w 从 0 直接跳到 <b>3</b>，之后纹丝不动。这是巧合吗？不是：这条抛物线的曲率恰好使 η=0.5 时 <code>1−2η=0</code>。</li><li><span class="act">点「η=0.90 来回震荡」，看 w 的序列。</span> <span class="see">→</span> <b>0 → 5.4 → 1.08 → 4.536 → 1.77 → 3.98 …</b> 左右来回跳，但幅度每次乘 0.8，最后仍会收敛，而且也是 26 步——和 η=0.10 一样快。所以「震荡」不等于「发散」。</li><li><span class="act">把滑块拖到 1.00，播放。</span> <span class="see">→</span> w 在 <b>0 和 6 之间永远来回</b>，既不收敛也不发散——这是临界值。再大一点：η=1.10 时每步幅度乘 1.2，第 17 步页面判为发散。</li><li><span class="act">点「从右边出发」（w=6，η=0.10）。</span> <span class="see">→</span> 路径完全对称：第 10 步是 <b>3.322</b>，正好是 3 + 0.322。梯度的符号自动指向谷底，学习率只决定步长。</li></ol><p class="why"><b>为什么会这样：</b>把更新式展开：<code>w − η·2(w−3) = 3 + (1−2η)(w−3)</code>。所以每一步，离目标的距离乘以 <code>(1−2η)</code>：<code>0&lt;η&lt;1</code> 时收敛，η=1 原地踏步，η&gt;1 发散。一般地，二次函数 <code>½h·w²</code> 的临界学习率是 <code>2/h</code>——<b>曲率越大（越陡），允许的学习率越小</b>。这正是优化器对比页里「陡的方向限制了学习率」的原因。</p></section>
 </div>
 
 <script>

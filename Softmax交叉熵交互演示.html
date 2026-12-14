@@ -59,6 +59,17 @@
   .dim { color: #888780; }
   .hl { color: #185FA5; font-weight: 500; }
 </style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -129,6 +140,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">点「笔记里的例子」（猫 2.0、狗 1.0、鸟 0.1，真实类别是猫）。</span> <span class="see">→</span> 概率是 <b>65.9% / 24.2% / 9.9%</b>，损失 0.417。梯度是 <code>p − y</code>：猫 −0.341（该增大），狗 +0.242、鸟 +0.099（该减小）。</li><li><span class="act">把三个滑块<b>同时</b>向右拖同样的量，比如变成 5.0、4.0、3.1。</span> <span class="see">→</span> 概率<b>一点都没变</b>。Softmax 只看分数之间的差，整体加一个常数不影响结果——这也是代码里常先减去最大值来防止溢出的原因。</li><li><span class="act">点「自信且答对」，再点「自信但答错」。</span> <span class="see">→</span> 分数完全相同（3.5 / 0 / −1），只是真实类别从猫换成狗：损失从 <b>0.040</b> 变成 <b>3.54</b>，差了约 87 倍。猫的梯度是 +0.960，狗是 −0.971，一次更新就会被狠狠纠正。</li><li><span class="act">点「犹豫不决」。</span> <span class="see">→</span> 三个概率约 36.7% / 33.2% / 30.1%，损失 1.002，接近「三选一纯瞎猜」的 <code>ln 3 ≈ 1.099</code>——这是 3 分类的损失基准线。</li><li><span class="act">把猫的 logit 依次拖到 2、3、4、5（狗 1.0、鸟 0.1 不动）。</span> <span class="see">→</span> 损失依次是 0.417 → 0.174 → 0.068 → 0.025。已经很自信的样本，再加分带来的改进越来越小，梯度 <code>p − 1</code> 也趋于 0。</li></ol><p class="why"><b>为什么会这样：</b><code>−log p</code> 在 p→0 时趋于无穷：模型越是「自信地答错」，惩罚越重且没有上限。这是分类用交叉熵而不用 MSE 的根本原因——MSE 对这种错误的惩罚上限只有 1，梯度还会在饱和处消失。</p></section>
 </div>
 
 <script>

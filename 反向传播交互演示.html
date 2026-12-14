@@ -60,6 +60,17 @@
   .derive code { font-family: ui-monospace, Consolas, monospace; background: rgba(0,0,0,.05); padding: 1px 4px; border-radius: 3px; }
 </style>
 <style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -147,6 +158,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">选「正常（能学会）」，点「自动训练」，留意迭代次数。</span> <span class="see">→</span> 前 100 轮几乎原地踏步：损失从 0.1256 只降到 <b>0.1213</b>。到第 500 轮是 0.0857，到第 <b>701</b> 轮才跌破 0.01，第 1000 轮 0.0020。这段「平台期」不是卡住了，是正常的。</li><li><span class="act">换成「另一组（也能学会）」。</span> <span class="see">→</span> 第 <b>474</b> 轮就跌破 0.01，平台期更短（第 500 轮已是 0.0079）。同一个网络、同一份数据，只换了初始权重，快慢差了 1.5 倍。</li><li><span class="act">换成「坏初值（会卡住）」，自动训练一会儿。</span> <span class="see">→</span> 6000 轮后损失仍是 <b>0.0837</b>，四个预测是 <b>0.335 / 0.332 / 0.977 / 0.333</b>：只学会了 #3，另外三条样本几乎都输出 1/3——恰好是它们目标 0、1、0 的平均值。网络退化成了「对这三条样本输出一个常数」。</li><li><span class="act">对「坏初值」把学习率拖到最大 8.0。</span> <span class="see">→</span> 6000 轮后仍是 0.0835，<b>加大学习率走不出来</b>。此处梯度的范数只有约 1.4×10⁻⁴（η=8 时 6×10⁻⁵），步子再大，也是乘以一个几乎为零的数。</li><li><span class="act">用「正常」初值，把学习率分别设成 0.5、4、8。</span> <span class="see">→</span> 损失跌破 0.01 分别要 <b>5576</b>、<b>701</b>、<b>353</b> 轮。在这个小网络上，学习率越大越快；而 8 是滑块的上限，不是临界值。</li></ol><p class="why"><b>为什么会这样：</b>异或要两个隐藏神经元分工：一个负责「x₁ 或 x₂」，一个负责「x₁ 且 x₂」。初始权重若让两个神经元一开始就做类似的事，或把三条样本推向同一个输出，它们的梯度就会互相抵消，损失面上出现很长的平坦区（平台期）甚至停滞点。这也是为什么真实训练要<b>随机初始化</b>、并且常常多跑几次——同一个模型，起点不同，结局可以截然不同。</p></section>
 </div>
 
 <script>

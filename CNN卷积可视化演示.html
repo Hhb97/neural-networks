@@ -37,6 +37,27 @@
     white-space: pre; line-height: 1.8;
   }
   .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
+  .opt-row { display: flex; gap: 28px; flex-wrap: wrap; }
+  .shape { font-size: 13px; line-height: 1.8; margin: 4px 0 14px; padding: 9px 12px; background: #F1EFE8; border-radius: 8px; overflow-x: auto; }
+  .shape b { color: #185FA5; font-size: 15px; }
+  .warn { color: #A32D2D; }
+  .good { color: #0F6E56; }
+  .grid-block.small { flex: 0 0 150px; min-width: 130px; }
+  .grid-block.wide { flex: 2; min-width: 220px; }
+  .pool-block { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #D3D1C7; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .readout { overflow-x: auto; }
+</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
 </style>
 </head>
 <body>
@@ -45,211 +66,264 @@
   <a class="back" href="index.html">&larr; 返回首页</a>
   <h1>CNN 卷积可视化：一个小窗口怎么扫过整张图</h1>
   <div class="sub">
-    选一个卷积核，逐步扫描 6×6 的输入图像，右边的输出特征图会一格一格被算出来。
-    对应笔记：《神经网络进阶：CNN 卷积神经网络》第 2～3 节。
+    选一张输入图和一个卷积核，逐步（或一键）扫描，右边的输出特征图会被算出来。还可以改 Padding、Stride，并接一次 2×2 最大池化。
+    对应笔记：《神经网络进阶：CNN 卷积神经网络》第 2～5 节。
   </div>
 
   <div class="card">
-    <h3>选一个卷积核</h3>
+    <h3>1. 选一张输入图（6×6，数字越大颜色越深）</h3>
+    <div class="presets" id="imagePresets"></div>
+
+    <h3>2. 选一个卷积核</h3>
     <div class="presets" id="kernelPresets"></div>
+
+    <div class="opt-row">
+      <div>
+        <h3>3. Padding（四周补几圈 0）</h3>
+        <div class="presets" id="padPresets"></div>
+      </div>
+      <div>
+        <h3>4. Stride（窗口每次滑几格）</h3>
+        <div class="presets" id="stridePresets"></div>
+      </div>
+    </div>
+
+    <div class="shape" id="shapeLine"></div>
 
     <div class="grids">
       <div class="grid-block">
-        <h3>输入图像（6×6）</h3>
+        <h3 id="inTitle">输入图像</h3>
         <svg id="inputGrid" viewBox="0 0 300 300"></svg>
       </div>
-      <div class="grid-block">
+      <div class="grid-block small">
         <h3>卷积核（3×3）</h3>
         <svg id="kernelGrid" viewBox="0 0 150 150"></svg>
       </div>
       <div class="grid-block">
-        <h3>输出特征图（4×4）</h3>
-        <svg id="outputGrid" viewBox="0 0 200 200"></svg>
+        <h3 id="outTitle">输出特征图</h3>
+        <svg id="outputGrid" viewBox="0 0 300 300"></svg>
       </div>
     </div>
 
     <div class="controls">
       <button id="stepBtn">下一步 →</button>
+      <button id="allBtn" class="ghost">一键算完</button>
       <button id="playBtn" class="ghost">自动扫描</button>
       <button id="resetBtn" class="ghost">重置</button>
+      <button id="poolBtn" class="ghost" disabled>再做 2×2 最大池化</button>
     </div>
 
     <div class="readout" id="readout"></div>
-    <div class="hint">蓝色高亮框是卷积核当前盖住的区域；对应的输出格子在右侧同步高亮。</div>
+    <div class="hint">蓝色粗框是卷积核当前盖住的区域；虚线灰格是 Padding 补的 0；输出格子里蓝色表示正值、橙色表示负值，颜色越深绝对值越大。</div>
+
+    <div id="poolBlock" class="pool-block" style="display:none">
+      <h3 id="poolTitle">池化后</h3>
+      <div class="grids">
+        <div class="grid-block"><svg id="poolGrid" viewBox="0 0 300 300"></svg></div>
+        <div class="grid-block wide"><div class="readout" id="poolReadout"></div></div>
+      </div>
+    </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">图选「竖直边缘（左亮右暗）」，核选「竖直边缘」，P=0、S=1，点「一键算完」。</span> <span class="see">→</span> 每一行都是 <b>0、27、27、0</b>：窗口横跨亮暗交界的两个位置得 27（= 3 行 × (9−0)），完全落在平坦区的两个位置得 0。输出把「边缘在哪」直接标了出来。</li><li><span class="act">核换成「水平边缘」，再算一遍。</span> <span class="see">→</span> 16 个格子<b>全是 0</b>。同一张图，方向不对的核什么也检测不到。再把图换成「水平边缘（上亮下暗）」，配水平核，亮的就变成中间两行。</li><li><span class="act">图保持竖直边缘，核换成「模糊」。</span> <span class="see">→</span> 每行变成 <b>9、6、3、0</b>：陡峭的边缘被抹成一道斜坡，边缘变得不再清晰。</li><li><span class="act">核换成「锐化」。</span> <span class="see">→</span> 每行是 <b>9、18、−9、0</b>：亮的一侧冲到 18（比原图最大值 9 还大），暗的一侧跌到 −9（比原图最小值 0 还小）。锐化是在放大边缘两侧的反差，代价是出现「过冲」。</li><li><span class="act">核回到「竖直边缘」，Padding 选 P=1。</span> <span class="see">→</span> 输出变成 <b>6×6</b>，和输入一样大。但每行是 <b>−27、0、27、27、0、0</b>：最左边多出一个 −27——图像最左的亮像素紧挨着补的 0，被当成了「边缘」。<b>零填充会在图像边界制造假边缘</b>。上下两行幅度只有 18，因为窗口里有一行是补的 0。</li><li><span class="act">P 回到 0，Stride 选 S=2。</span> <span class="see">→</span> 输出缩成 <b>2×2</b>，页面提示「右侧和下侧各有 1 行/列没被窗口扫到」：窗口只落在第 1–3 列和第 3–5 列，第 6 列从来没被看到（因为 6−3=3 不能被 2 整除）。</li><li><span class="act">四种 (P, S) 组合逐个看输出边长。</span> <span class="see">→</span> P0S1→<b>4</b>，P1S1→<b>6</b>，P0S2→<b>2</b>，P1S2→<b>3</b>，都符合 <code>⌊(N+2P−F)/S⌋+1</code>。</li><li><span class="act">P=0、S=1，一键算完后点「再做 2×2 最大池化」。</span> <span class="see">→</span> 4×4 缩成 <b>2×2</b>（面积只剩 25%），四个格子都是 27——边缘还在，位置信息变粗了。这一步没有任何可训练参数。</li></ol><p class="why"><b>为什么会这样：</b><b>权值共享</b>：同一个 3×3 核滑过整张图，只有 9 个权重（外加 1 个偏置），和图多大无关。如果用全连接把 36 个像素连到 16 个输出，需要 36×16 = <b>576</b> 个权重，是它的 64 倍。再加上<b>局部连接</b>（每个输出只看 3×3 的小窗口），CNN 才能高效处理图像。真实网络里卷积核不是人写的，而是训练出来的，边缘检测器只是浅层常见的一类。另外，池化只保留最大值，所以实际网络会在池化前先过一个 ReLU，把负响应清零。</p></section>
 </div>
 
 <script>
-const INPUT = [
-  [1,2,0,1,3,0],
-  [0,1,3,1,2,1],
-  [2,1,0,0,1,2],
-  [1,0,1,2,0,1],
-  [0,2,1,1,3,0],
-  [1,1,0,2,1,2],
-];
+const N = 6, F = 3;   // 输入边长、卷积核边长
 
-const KERNELS = {
-  vertical: { name: '竖直边缘', k: [[1,0,-1],[1,0,-1],[1,0,-1]] },
-  horizontal: { name: '水平边缘', k: [[1,1,1],[0,0,0],[-1,-1,-1]] },
-  sharpen: { name: '锐化', k: [[0,-1,0],[-1,5,-1],[0,-1,0]] },
-  blur: { name: '模糊（均值）', k: [[1/9,1/9,1/9],[1/9,1/9,1/9],[1/9,1/9,1/9]] },
-  identity: { name: '恒等', k: [[0,0,0],[0,1,0],[0,0,0]] },
+const IMAGES = {
+  random: { name: '随机数字（笔记里的例子）', m: [
+    [1,2,0,1,3,0],
+    [0,1,3,1,2,1],
+    [2,1,0,0,1,2],
+    [1,0,1,2,0,1],
+    [0,2,1,1,3,0],
+    [1,1,0,2,1,2],
+  ]},
+  vedge: { name: '竖直边缘（左亮右暗）', m: Array.from({length:6}, () => [9,9,9,0,0,0]) },
+  hedge: { name: '水平边缘（上亮下暗）', m: [9,9,9,0,0,0].map(v => Array(6).fill(v)) },
+  diag:  { name: '对角线', m: Array.from({length:6}, (_, r) => Array.from({length:6}, (_, c) => r === c ? 9 : 0)) },
 };
 
-let currentKernel = 'vertical';
-const OUT_SIZE = 4; // 6 - 3 + 1
-let outputValues = Array(OUT_SIZE*OUT_SIZE).fill(null);
-let computedCount = 0;
-let playTimer = null;
+const KERNELS = {
+  vertical:   { name: '竖直边缘', k: [[1,0,-1],[1,0,-1],[1,0,-1]] },
+  horizontal: { name: '水平边缘', k: [[1,1,1],[0,0,0],[-1,-1,-1]] },
+  sharpen:    { name: '锐化',     k: [[0,-1,0],[-1,5,-1],[0,-1,0]] },
+  blur:       { name: '模糊（均值）', k: [[1/9,1/9,1/9],[1/9,1/9,1/9],[1/9,1/9,1/9]] },
+  identity:   { name: '恒等',     k: [[0,0,0],[0,1,0],[0,0,0]] },
+};
 
-function kernelMat() { return KERNELS[currentKernel].k; }
+let curImage = 'random', curKernel = 'vertical', pad = 0, stride = 1;
+let outVals = [], computed = 0, playTimer = null, pooled = false;
+
+const $ = id => document.getElementById(id);
+const fmt = v => (Math.abs(v - 1/9) < 1e-6 ? '1/9' : (+v.toFixed(2)).toString());
+const fnum = v => (+v.toFixed(2)).toString();
+
+// ---------- 几何 ----------
+const outSize = () => Math.floor((N + 2*pad - F) / stride) + 1;
+const nIn = () => N + 2*pad;
+const uncovered = () => (N + 2*pad - F) % stride;       // 右侧 / 下侧被「漏掉」的行列数
+
+function paddedMatrix() {
+  const base = IMAGES[curImage].m, n = nIn();
+  return Array.from({length:n}, (_, r) => Array.from({length:n}, (_, c) => {
+    const rr = r - pad, cc = c - pad;
+    return (rr >= 0 && rr < N && cc >= 0 && cc < N) ? base[rr][cc] : 0;
+  }));
+}
+
+function posOf(idx) { const o = outSize(); return { r: Math.floor(idx / o) * stride, c: (idx % o) * stride }; }
 
 function computeAt(idx) {
-  const row = Math.floor(idx / OUT_SIZE), col = idx % OUT_SIZE;
-  const k = kernelMat();
-  let sum = 0;
-  const terms = [];
-  for (let i = 0; i < 3; i++) {
-    const rowTerms = [];
-    for (let j = 0; j < 3; j++) {
-      const v = INPUT[row+i][col+j];
-      const kv = k[i][j];
-      sum += v * kv;
-      rowTerms.push(`(${v}×${fmtK(kv)})`);
-    }
-    terms.push(rowTerms.join('+'));
+  const A = paddedMatrix(), k = KERNELS[curKernel].k, { r, c } = posOf(idx);
+  let sum = 0; const rows = [];
+  for (let i = 0; i < F; i++) {
+    const t = [];
+    for (let j = 0; j < F; j++) { const v = A[r+i][c+j]; sum += v * k[i][j]; t.push(`(${v}×${fmt(k[i][j])})`); }
+    rows.push(t.join('+'));
   }
-  return { row, col, sum, terms };
+  return { r, c, sum, rows };
 }
 
-function fmtK(v) {
-  if (Math.abs(v - 1/9) < 1e-6) return '1/9';
-  return v.toString();
-}
-
-function renderInputGrid() {
-  const svg = document.getElementById('inputGrid');
-  const cell = 50;
+// ---------- 绘制 ----------
+function renderInput() {
+  const n = nIn(), cell = 300 / n, A = paddedMatrix();
+  const mx = Math.max(1, ...IMAGES[curImage].m.flat());
+  const o = outSize();
+  const win = computed < o*o ? posOf(computed) : null;
   let s = '';
-  const highlightRow = computedCount < OUT_SIZE*OUT_SIZE ? Math.floor(computedCount/OUT_SIZE) : -1;
-  const highlightCol = computedCount < OUT_SIZE*OUT_SIZE ? computedCount % OUT_SIZE : -1;
-
-  for (let r = 0; r < 6; r++) {
-    for (let c = 0; c < 6; c++) {
-      const inWindow = highlightRow>=0 && r>=highlightRow && r<highlightRow+3 && c>=highlightCol && c<highlightCol+3;
-      s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}"
-              fill="${inWindow ? '#E8F1FB' : '#FCFBF8'}" stroke="#D3D1C7"/>`;
-      s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="15" text-anchor="middle" fill="#2C2C2A">${INPUT[r][c]}</text>`;
-    }
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const isPad = r < pad || r >= n - pad || c < pad || c >= n - pad;
+    const v = A[r][c], t = v / mx;
+    const fill = isPad ? '#EEEDE6' : `rgba(24,95,165,${(0.05 + 0.85*t).toFixed(2)})`;
+    const dash = isPad ? ' stroke-dasharray="3 3"' : '';
+    s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}" fill="${fill}" stroke="#B8B6AC"${dash}/>`;
+    s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="${n > 6 ? 13 : 15}" text-anchor="middle" fill="${isPad ? '#9a9890' : (t > 0.55 ? '#fff' : '#2C2C2A')}">${v}</text>`;
   }
-  if (highlightRow >= 0) {
-    s += `<rect x="${highlightCol*cell}" y="${highlightRow*cell}" width="${cell*3}" height="${cell*3}"
-            fill="none" stroke="#185FA5" stroke-width="3" rx="4"/>`;
-  }
-  svg.innerHTML = s;
+  if (win) s += `<rect x="${win.c*cell}" y="${win.r*cell}" width="${cell*F}" height="${cell*F}" fill="none" stroke="#D85A30" stroke-width="3.2" rx="4"/>`;
+  $('inputGrid').innerHTML = s;
+  $('inTitle').textContent = `输入图像（${N}×${N}${pad ? ' + 补 ' + pad + ' 圈 0 = ' + n + '×' + n : ''}）`;
 }
 
-function renderKernelGrid() {
-  const svg = document.getElementById('kernelGrid');
-  const cell = 50;
-  const k = kernelMat();
-  let s = '';
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) {
-      s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}" fill="#F1EFE8" stroke="#185FA5"/>`;
-      s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="14" text-anchor="middle" fill="#185FA5">${fmtK(k[r][c])}</text>`;
-    }
+function renderKernel() {
+  const k = KERNELS[curKernel].k, cell = 50; let s = '';
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}" fill="#F1EFE8" stroke="#185FA5"/>`;
+    s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="14" text-anchor="middle" fill="#185FA5">${fmt(k[r][c])}</text>`;
   }
-  svg.innerHTML = s;
+  $('kernelGrid').innerHTML = s;
 }
 
-function renderOutputGrid() {
-  const svg = document.getElementById('outputGrid');
-  const cell = 50;
+function renderOutput() {
+  const o = outSize(), cell = 300 / o;
+  const done = outVals.filter(v => v !== null);
+  const mx = Math.max(1e-9, ...done.map(Math.abs));
   let s = '';
-  for (let r = 0; r < OUT_SIZE; r++) {
-    for (let c = 0; c < OUT_SIZE; c++) {
-      const idx = r*OUT_SIZE + c;
-      const val = outputValues[idx];
-      const isCurrent = idx === computedCount;
-      s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}"
-              fill="${isCurrent ? '#E8F1FB' : (val!==null ? '#fff' : '#F1EFE8')}"
-              stroke="${isCurrent ? '#185FA5' : '#D3D1C7'}" stroke-width="${isCurrent?2.5:1}"/>`;
-      s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="14" text-anchor="middle" fill="#2C2C2A">${val!==null ? val.toFixed(2).replace(/\.00$/,'') : '·'}</text>`;
-    }
+  for (let r = 0; r < o; r++) for (let c = 0; c < o; c++) {
+    const idx = r*o + c, v = outVals[idx], cur = idx === computed;
+    let fill = '#F1EFE8';
+    if (v !== null) { const a = 0.08 + 0.8 * Math.abs(v) / mx; fill = v >= 0 ? `rgba(24,95,165,${a.toFixed(2)})` : `rgba(216,90,48,${a.toFixed(2)})`; }
+    if (cur) fill = '#FFF3D6';
+    const strongBg = v !== null && Math.abs(v) / mx > 0.55;
+    s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}" fill="${fill}" stroke="${cur ? '#D85A30' : '#B8B6AC'}" stroke-width="${cur ? 2.6 : 1}"/>`;
+    s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="${o > 4 ? 12 : 14}" text-anchor="middle" fill="${strongBg ? '#fff' : '#2C2C2A'}">${v !== null ? fnum(v) : '·'}</text>`;
   }
-  svg.innerHTML = s;
+  $('outputGrid').innerHTML = s;
+  $('outTitle').textContent = `输出特征图（${o}×${o}）`;
+}
+
+function renderShape() {
+  const o = outSize(), lost = uncovered();
+  let t = `输出边长 = ⌊(N + 2P − F) / S⌋ + 1 = ⌊(${N} + 2×${pad} − ${F}) / ${stride}⌋ + 1 = <b>${o}</b>`;
+  if (lost) t += `　<span class="warn">⚠ 右侧和下侧各有 ${lost} 行/列没被窗口扫到（${N + 2*pad} − ${F} 不能被 ${stride} 整除）</span>`;
+  else if (pad === 1 && stride === 1) t += `　<span class="good">✓ 输出和输入一样大（“same” 卷积）</span>`;
+  $('shapeLine').innerHTML = t;
 }
 
 function renderReadout() {
-  const el = document.getElementById('readout');
-  if (computedCount >= OUT_SIZE*OUT_SIZE) {
-    el.textContent = '全部 16 个输出位置都已经算完啦。换一个卷积核，点"重置"再来一遍，看看结果有什么不同。';
+  const o = outSize(), el = $('readout');
+  if (computed >= o*o) {
+    const vs = outVals, mx = Math.max(...vs.map(Math.abs));
+    el.textContent = `全部 ${o*o} 个输出位置都已算完。\n最大绝对值 = ${fnum(mx)}，出现在：` +
+      vs.map((v, i) => Math.abs(v) === mx ? `(行${Math.floor(i/o)+1}, 列${i%o+1})` : '').filter(Boolean).slice(0, 6).join(' ') +
+      `\n换一张图、一个卷积核，或改 Padding / Stride，再来一遍对比。`;
     return;
   }
-  const { row, col, sum, terms } = computeAt(computedCount);
-  let out = `当前窗口：第 ${row+1}~${row+3} 行，第 ${col+1}~${col+3} 列\n\n`;
-  terms.forEach(t => out += `  ${t}\n`);
-  out += `\n输出值 = ${sum.toFixed(3).replace(/\.?0+$/,'')}`;
+  const { r, c, sum, rows } = computeAt(computed);
+  let out = `第 ${computed+1} / ${o*o} 个位置：窗口左上角在（行 ${r+1}, 列 ${c+1}），覆盖 ${F}×${F} 格\n\n`;
+  rows.forEach(t => out += `  ${t}\n`);
+  out += `\n输出值 = ${fnum(sum)}`;
   el.textContent = out;
 }
 
+function renderPool() {
+  const blk = $('poolBlock');
+  if (!pooled) { blk.style.display = 'none'; return; }
+  blk.style.display = '';
+  const o = outSize(), p = Math.floor(o / 2);
+  if (p < 1) { $('poolGrid').innerHTML = ''; $('poolTitle').textContent = '池化后'; $('poolReadout').textContent = `输出只有 ${o}×${o}，不够做 2×2 池化。`; return; }
+  const cell = 300 / p, mx = Math.max(1e-9, ...outVals.map(Math.abs));
+  let s = '', lines = [];
+  for (let r = 0; r < p; r++) for (let c = 0; c < p; c++) {
+    const vals = [outVals[(2*r)*o + 2*c], outVals[(2*r)*o + 2*c+1], outVals[(2*r+1)*o + 2*c], outVals[(2*r+1)*o + 2*c+1]];
+    const m = Math.max(...vals), a = 0.08 + 0.8 * Math.abs(m) / mx;
+    lines.push(`(${r+1},${c+1}): max(${vals.map(fnum).join(', ')}) = ${fnum(m)}`);
+    s += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}" fill="${m >= 0 ? `rgba(24,95,165,${a.toFixed(2)})` : `rgba(216,90,48,${a.toFixed(2)})`}" stroke="#B8B6AC"/>`;
+    s += `<text x="${c*cell+cell/2}" y="${r*cell+cell/2+5}" font-size="${p > 3 ? 12 : 15}" text-anchor="middle" fill="${Math.abs(m)/mx > 0.55 ? '#fff' : '#2C2C2A'}">${fnum(m)}</text>`;
+  }
+  $('poolGrid').innerHTML = s;
+  $('poolTitle').textContent = `最大池化后（${p}×${p}）`;
+  const dropped = o % 2 ? `\n注意：输出边长 ${o} 是奇数，最后一行/列被丢掉了。` : '';
+  $('poolReadout').textContent = `每个 2×2 小块只留最大值，没有任何可训练参数。\n特征图从 ${o}×${o} 缩到 ${p}×${p}（面积变为 ${(p*p/(o*o)*100).toFixed(0)}%）。\n\n` + lines.join('\n') + dropped;
+}
+
 function renderAll() {
-  renderInputGrid();
-  renderKernelGrid();
-  renderOutputGrid();
-  renderReadout();
+  renderShape(); renderInput(); renderKernel(); renderOutput(); renderReadout(); renderPool();
+  $('poolBtn').disabled = computed < outSize()**2;
 }
 
-function stepForward() {
-  if (computedCount >= OUT_SIZE*OUT_SIZE) return;
-  const { sum } = computeAt(computedCount);
-  outputValues[computedCount] = sum;
-  computedCount += 1;
-  renderAll();
-}
-
+// ---------- 动作 ----------
 function resetAll() {
-  outputValues = Array(OUT_SIZE*OUT_SIZE).fill(null);
-  computedCount = 0;
-  renderAll();
+  clearInterval(playTimer); playTimer = null; $('playBtn').textContent = '自动扫描';
+  const o = outSize(); outVals = Array(o*o).fill(null); computed = 0; pooled = false; renderAll();
 }
+function stepForward() {
+  const o = outSize(); if (computed >= o*o) return;
+  outVals[computed] = computeAt(computed).sum; computed += 1; renderAll();
+}
+function computeAll() { while (computed < outSize()**2) { outVals[computed] = computeAt(computed).sum; computed += 1; } renderAll(); }
 
-function renderPresets() {
-  const wrap = document.getElementById('kernelPresets');
-  wrap.innerHTML = '';
-  Object.keys(KERNELS).forEach(key => {
-    const btn = document.createElement('button');
-    btn.className = 'ghost' + (key===currentKernel ? ' active' : '');
-    btn.textContent = KERNELS[key].name;
-    btn.addEventListener('click', () => {
-      currentKernel = key;
-      resetAll();
-      renderPresets();
-    });
-    wrap.appendChild(btn);
+function mkPresets(hostId, items, getCur, onPick, label) {
+  const host = $(hostId); host.innerHTML = '';
+  items.forEach(([key, text]) => {
+    const b = document.createElement('button');
+    b.className = 'ghost' + (getCur() === key ? ' active' : ''); b.textContent = text;
+    b.addEventListener('click', () => { onPick(key); mkAll(); resetAll(); });
+    host.appendChild(b);
   });
 }
+function mkAll() {
+  mkPresets('imagePresets', Object.keys(IMAGES).map(k => [k, IMAGES[k].name]), () => curImage, k => curImage = k);
+  mkPresets('kernelPresets', Object.keys(KERNELS).map(k => [k, KERNELS[k].name]), () => curKernel, k => curKernel = k);
+  mkPresets('padPresets', [[0, 'P = 0（不补）'], [1, 'P = 1（补一圈）']], () => pad, k => pad = +k);
+  mkPresets('stridePresets', [[1, 'S = 1'], [2, 'S = 2']], () => stride, k => stride = +k);
+}
 
-document.getElementById('stepBtn').addEventListener('click', stepForward);
-document.getElementById('resetBtn').addEventListener('click', () => { clearInterval(playTimer); playTimer=null; document.getElementById('playBtn').textContent='自动扫描'; resetAll(); });
-document.getElementById('playBtn').addEventListener('click', (e) => {
-  if (playTimer) {
-    clearInterval(playTimer); playTimer = null;
-    e.target.textContent = '自动扫描';
-  } else {
-    e.target.textContent = '暂停';
-    playTimer = setInterval(() => {
-      if (computedCount >= OUT_SIZE*OUT_SIZE) { clearInterval(playTimer); playTimer=null; e.target.textContent='自动扫描'; return; }
-      stepForward();
-    }, 500);
-  }
+$('stepBtn').addEventListener('click', stepForward);
+$('allBtn').addEventListener('click', computeAll);
+$('resetBtn').addEventListener('click', resetAll);
+$('poolBtn').addEventListener('click', () => { pooled = true; renderPool(); $('poolBlock').scrollIntoView({block:'nearest', behavior:'smooth'}); });
+$('playBtn').addEventListener('click', (e) => {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; e.target.textContent = '自动扫描'; return; }
+  e.target.textContent = '暂停';
+  playTimer = setInterval(() => {
+    if (computed >= outSize()**2) { clearInterval(playTimer); playTimer = null; e.target.textContent = '自动扫描'; return; }
+    stepForward();
+  }, 450);
 });
 
-renderPresets();
-renderAll();
+mkAll(); resetAll();
 </script>
 </body>
 </html>

@@ -41,6 +41,17 @@
   th { color: #5F5E5A; font-weight: 500; }
   .hint { font-size: 13px; color: #5F5E5A; margin-top: 10px; }
 </style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -84,6 +95,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">保持学习率 0.35，点「自动播放」，看第 10 步。</span> <span class="see">→</span> <b>RMSProp</b> 已降到 L≈0.011，而 <b>Momentum</b> 的 L 反而是 1.91，比最朴素的 SGD（0.50）还差——动量让它冲过了谷底，正在 w₂ 方向来回摆。</li><li><span class="act">继续播放到第 30 步。</span> <span class="see">→</span> RMSProp 刚好到 0，Momentum 追到 0.033，SGD 0.12，<b>Adam 还落后</b>（0.14）。「谁先到」不等于「谁最后最好」。</li><li><span class="act">一直播放到第 60 步。</span> <span class="see">→</span> RMSProp 反而<b>回升到 0.054</b>（w₂ 停在 −0.23 附近抖动），Adam 以 0.0017 最低。RMSProp 每步走的距离约等于学习率、不随梯度变小，所以到谷底附近会在这个量级里来回跳。</li><li><span class="act">把学习率拖到 0.05，播放 100 步。</span> <span class="see">→</span> <b>Momentum</b> 最先收敛（L≈0.0001）；SGD 还卡在 L≈0.37，w₁ 仍是 −2.7。学习率小的时候，动量的「累积速度」才显出优势。</li><li><span class="act">把学习率拖到 0.9，播放 10 步。</span> <span class="see">→</span> Momentum 的 L 仍有 <b>3.27</b>，是四者里最差（SGD 0.21、Adam 0.19、RMSProp ≈0），起点损失是 5.85。同一个学习率，对不同优化器的含义完全不同。</li></ol><p class="why"><b>为什么会这样：</b>损失面是 <code>0.05·w₁² + w₂²</code>：w₂ 方向曲率是 2，w₁ 方向只有 0.1，相差 20 倍。SGD 只有一个学习率，陡的方向（w₂）限制了它最多能取多大，于是平的方向（w₁）走得极慢。RMSProp / Adam 给每个参数单独缩放步长，正是为了解决这种「各方向陡峭程度不同」的问题。</p></section>
 </div>
 
 <script>

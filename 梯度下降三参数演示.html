@@ -59,6 +59,17 @@
   .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 </style>
 <style>.nn-back{display:inline-block;margin:0 0 10px;font-size:13.5px;color:#185FA5;text-decoration:none}.nn-back:hover{text-decoration:underline}.nn-back.on-dark{color:#a89fd0}</style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -119,9 +130,9 @@
       <span style="font-size:13px;color:#5F5E5A;align-self:center">试试：</span>
       <button data-lr="0.02">η=0.02 太慢</button>
       <button data-lr="0.10">η=0.10 正常</button>
-      <button data-lr="0.20">η=0.20 偏快</button>
-      <button data-lr="0.28">η=0.28 开始震荡</button>
-      <button data-lr="0.36">η=0.36 会发散吗</button>
+      <button data-lr="0.20">η=0.20 最快收敛</button>
+      <button data-lr="0.28">η=0.28 略超临界·慢发散</button>
+      <button data-lr="0.36">η=0.36 快速发散</button>
     </div>
     <div class="derive">
       <b>这三个偏导公式是怎么来的？</b><br>
@@ -156,6 +167,7 @@
     </div>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">点「η=0.10 正常」，播放。</span> <span class="see">→</span> 第 1 步 L 从 5.625 降到 1.676，第 10 步 0.371，第 50 步 0.0093，要到 L&lt;0.001 需要 <b>182</b> 步。三个参数不是同步到位的：第 50 步 w=(2.083, −0.857, 0.569)，离目标 (2, −1, 1) 最远的是 b（还差 0.43），w₁ 只差 0.08。</li><li><span class="act">点「η=0.20 最快收敛」。</span> <span class="see">→</span> 只要 <b>91</b> 步（η=0.10 的一半），走满 400 步后 w=(2.000, −1.000, 0.999)。它不是「偏快」，而是这组数据能承受的最好学习率之一。</li><li><span class="act">点「η=0.28 略超临界·慢发散」，播放。</span> <span class="see">→</span> 损失第 6 步是 20.5（比起点 5.6 还高），第 21 步 1252，第 41 步 304000，第 70 步突破 10⁸，页面判为发散。它<b>不是震荡，是越走越远</b>。</li><li><span class="act">点「η=0.36 快速发散」。</span> <span class="see">→</span> 只用 <b>17</b> 步就发散。η 比临界值（0.2608）越大，爆炸得越快。</li><li><span class="act">点「η=0.02 太慢」，播放 400 步。</span> <span class="see">→</span> 400 步后 L 仍有 0.0053，w=(2.085, −0.908, 0.662)，还没走到。学习率太小的代价是「几乎要永远等下去」。</li></ol><p class="why"><b>为什么会这样：</b>这个损失是三个参数的二次函数，它的「碗」在三个方向上陡峭程度不同：海森矩阵 <code>(1/n)XᵀX</code> 的特征值是 <b>0.0815、0.75、7.67</b>，相差 94 倍。学习率必须小于 <code>2/λ<sub>max</sub> = 2/7.67 = 0.261</code>，否则最陡的方向就会发散；但最平的方向（λ=0.08）要靠同一个学习率去走，所以收敛得极慢。这个「条件数」问题，就是后面要讲动量、Adam 这些优化器的动机。</p></section>
 </div>
 
 <script>

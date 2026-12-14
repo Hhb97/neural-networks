@@ -39,6 +39,17 @@
   th { color: #5F5E5A; font-weight: 500; }
   code { font-family: ui-monospace, Consolas, monospace; background: #F1EFE8; padding: 1px 5px; border-radius: 4px; }
 </style>
+<style id="nn-guide-css">
+.nn-guide{margin:18px 0 8px;padding:14px 18px;border-left:3px solid #185FA5;background:rgba(24,95,165,.07);border-radius:0 10px 10px 0;font-size:14px;line-height:1.75;color:inherit;text-align:left}
+.nn-guide h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.nn-guide ol{margin:0;padding-left:22px}
+.nn-guide li{margin:7px 0}
+.nn-guide .act{font-weight:600}
+.nn-guide .see{color:#185FA5;font-weight:600;white-space:nowrap}
+.nn-guide code{background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;font-size:.92em}
+.nn-guide .why{margin:10px 0 0;padding-top:9px;border-top:1px dashed rgba(127,127,127,.4)}
+.nn-guide .why b{font-weight:600}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -75,6 +86,7 @@
     </table>
   </div>
 
+<section class="nn-guide"><h3>🔍 观察要点：动手试这几件事</h3><ol><li><span class="act">勾选「同时显示导数」，再点图例里的 ReLU 把它关掉，只留 Sigmoid。</span> <span class="see">→</span> 导数最高只有 <b>0.25</b>（在 x=0），到 x=±2 掉到 0.105，x=±5 只剩 <b>0.0067</b>。反向传播每过一层就乘一次这个数，10 层最乐观也只剩 0.25¹⁰ ≈ 10⁻⁶。</li><li><span class="act">再点一下图例里的 Tanh 把它打开。</span> <span class="see">→</span> 导数峰值是 <b>1.0</b>（比 Sigmoid 高 4 倍），但更窄：x=±2 就只剩 0.071，x=±5 约 0.0002。它「中心更好」，却同样会饱和。</li><li><span class="act">关掉 Sigmoid 和 Tanh，只留 ReLU，看导数虚线。</span> <span class="see">→</span> x&gt;0 时导数<b>恒为 1</b>，不管多大都不衰减；x&lt;0 时导数<b>恒为 0</b>——输入一直为负的神经元梯度完全是零，不会再被更新（死神经元）。</li><li><span class="act">再打开 Leaky ReLU。</span> <span class="see">→</span> 负半轴的导数是 <b>0.1</b> 而不是 0，神经元不会彻底死掉，代价是要多一个超参数。</li><li><span class="act">打开 GELU，把鼠标移到 x ≈ −0.75。</span> <span class="see">→</span> 函数值约 <b>−0.170</b>，是整条曲线的最低点：GELU 先下凹再上升，<b>不是单调的</b>。ReLU 和 Leaky ReLU 都是单调的。</li><li><span class="act">打开 ELU，看 x=−5 附近。</span> <span class="see">→</span> ELU 趋向 <b>−1</b>（x=−5 时是 −0.993），而 GELU 在那里几乎是 0。负半轴是「趋于常数」还是「回到 0」，是它们的一个区别。</li></ol><p class="why"><b>为什么会这样：</b>激活函数的导数决定了梯度能不能一层层传回去。Sigmoid / Tanh 在两端导数趋于 0（饱和），ReLU 家族在正半轴导数为 1，所以深层网络几乎都用后者；Transformer 常用 GELU，是因为它光滑、且在 0 附近有一点点「软门控」的效果。</p></section>
 </div>
 
 <script>
